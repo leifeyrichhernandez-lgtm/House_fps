@@ -284,3 +284,10 @@ window.addEventListener('resize', () => {
 });
 
 animate();
+window.startGame = () => {
+  if (isGameOver) { location.reload(); return; }
+  isPlaying = true;
+  overlay.style.display = 'none';
+  if (document.body.requestPointerLock) {
+    try { document.body.requestPointerLock(); } catch (e) {}
+  }
