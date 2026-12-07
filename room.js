@@ -8,23 +8,19 @@ function addQuad(v, c, p1, p2, p3, p4, r, g, b) {
     }
 }
 
-export function addBox(v, c, x1, y1, z1, x2, y2, z2, r, g, b) {
-    // Top (lysest)
+function addBox(v, c, x1, y1, z1, x2, y2, z2, r, g, b) {
     addQuad(v, c, [x1,y2,z2], [x2,y2,z2], [x2,y2,z1], [x1,y2,z1], r, g, b);
-    // Bund (mørkest)
     addQuad(v, c, [x1,y1,z1], [x2,y1,z1], [x2,y1,z2], [x1,y1,z2], r*0.55, g*0.55, b*0.55);
-    // Front & Bag
     addQuad(v, c, [x1,y1,z2], [x2,y1,z2], [x2,y2,z2], [x1,y2,z2], r*0.88, g*0.88, b*0.88);
     addQuad(v, c, [x2,y1,z1], [x1,y1,z1], [x1,y2,z1], [x2,y2,z1], r*0.88, g*0.88, b*0.88);
-    // Højre & Venstre
     addQuad(v, c, [x2,y1,z2], [x2,y1,z1], [x2,y2,z1], [x2,y2,z2], r*0.75, g*0.75, b*0.75);
     addQuad(v, c, [x1,y1,z1], [x1,y1,z2], [x1,y2,z2], [x1,y2,z1], r*0.75, g*0.75, b*0.75);
 }
 
-export function buildRoom() {
-    const v = []; // Vertices
-    const c = []; // Colors
-    const colliders = []; // Usynlige forhindringer spilleren ikke kan gå igennem
+function buildRoom() {
+    const v = [];
+    const c = [];
+    const colliders = [];
     const S = 20;
     const H = 6.8;
 
@@ -70,7 +66,7 @@ export function buildRoom() {
     addBox(v, c, S-0.15, H-0.25, -S, S, H, S, ...trim);
     addBox(v, c, -S, H-0.25, -S, -S+0.15, H, S, ...trim);
 
-    // 4. Stort gulvtæppe (kan man godt gå ovenpå)
+    // 4. Stort gulvtæppe
     addBox(v, c, -9.5, 0.01, -7.5, 9.5, 0.03, 7.5, 0.82, 0.68, 0.30);
     addBox(v, c, -9.0, 0.02, -7.0, 9.0, 0.05, 7.0, 0.62, 0.14, 0.16);
     addBox(v, c, -7.8, 0.03, -5.8, 7.8, 0.06, 5.8, 0.50, 0.10, 0.12);
@@ -89,41 +85,41 @@ export function buildRoom() {
     addWindow(-7.5);
     addWindow(7.5);
 
-    // 6. Dobbeltseng (med kollision)
+    // 6. Dobbeltseng + kollision
     addBox(v, c, -19.5, 0, -19.5, -13.0, 0.65, -11.5, 0.35, 0.20, 0.10);
     addBox(v, c, -19.5, 0, -19.5, -13.0, 2.4, -19.1, 0.35, 0.20, 0.10);
     addBox(v, c, -19.2, 0.65, -19.0, -13.3, 1.05, -11.8, 0.96, 0.96, 0.96);
     addBox(v, c, -19.25, 0.68, -16.5, -13.25, 1.12, -11.7, 0.20, 0.40, 0.65);
     addBox(v, c, -18.8, 1.05, -18.8, -16.5, 1.3, -17.4, 0.98, 0.98, 0.98);
     addBox(v, c, -16.0, 1.05, -18.8, -13.7, 1.3, -17.4, 0.98, 0.98, 0.98);
-    addSolid(-19.5, -19.5, -13.0, -11.5); // Kollision på sengen
+    addSolid(-19.5, -19.5, -13.0, -11.5);
 
-    // Sengebord + lampe (med kollision)
+    // Sengebord + lampe
     addBox(v, c, -12.6, 0, -19.5, -10.8, 1.1, -17.8, 0.38, 0.22, 0.11);
     addBox(v, c, -11.9, 1.1, -18.8, -11.5, 1.5, -18.4, 0.7, 0.6, 0.3);
     addBox(v, c, -12.2, 1.5, -19.1, -11.2, 2.0, -18.1, 1.0, 0.92, 0.70);
-    addSolid(-12.6, -19.5, -10.8, -17.8); // Kollision på sengebordet
+    addSolid(-12.6, -19.5, -10.8, -17.8);
 
-    // 7. Stort klædeskab med spejl (Østvæg - med kollision)
+    // 7. Klædeskab med spejl
     addBox(v, c, 17.3, 0, -9, 19.8, 5.4, -1, 0.45, 0.28, 0.14);
     addBox(v, c, 17.22, 0.2, -8.8, 17.3, 5.2, -5.1, 0.52, 0.33, 0.17);
     addBox(v, c, 17.22, 0.2, -4.9, 17.3, 5.2, -1.2, 0.52, 0.33, 0.17);
     addBox(v, c, 17.18, 1.0, -4.4, 17.22, 4.6, -1.7, 0.75, 0.88, 0.95);
     addBox(v, c, 17.12, 2.4, -5.4, 17.22, 3.0, -5.3, 0.85, 0.75, 0.30);
-    addSolid(17.15, -9.0, 19.8, -1.0); // Kollision på klædeskabet
+    addSolid(17.15, -9.0, 19.8, -1.0);
 
-    // 8. Skrivebord og kontorstol (Syd-vest hjørne - med kollision)
+    // 8. Skrivebord og kontorstol
     addBox(v, c, -19.5, 1.4, 12.0, -16.0, 1.55, 18.5, 0.42, 0.26, 0.13);
     addBox(v, c, -19.4, 0, 12.1, -19.1, 1.4, 12.4, 0.2, 0.2, 0.2);
     addBox(v, c, -16.4, 0, 12.1, -16.1, 1.4, 12.4, 0.2, 0.2, 0.2);
     addBox(v, c, -19.4, 0, 18.1, -19.1, 1.4, 18.4, 0.2, 0.2, 0.2);
     addBox(v, c, -16.4, 0, 18.1, -16.1, 1.4, 18.4, 0.2, 0.2, 0.2);
-    addSolid(-19.5, 12.0, -16.0, 18.5); // Kollision på skrivebordet
+    addSolid(-19.5, 12.0, -16.0, 18.5);
 
     addBox(v, c, -15.4, 0.8, 14.4, -13.8, 0.95, 16.0, 0.2, 0.2, 0.25);
     addBox(v, c, -14.1, 0.95, 14.4, -13.8, 2.1, 16.0, 0.2, 0.2, 0.25);
     addBox(v, c, -14.7, 0, 15.1, -14.5, 0.8, 15.3, 0.15, 0.15, 0.15);
-    addSolid(-15.4, 14.4, -13.8, 16.0); // Kollision på stolen
+    addSolid(-15.4, 14.4, -13.8, 16.0);
 
     // 9. Maleri og hoveddør
     addBox(v, c, -S + 0.05, 2.4, -3.5, -S + 0.18, 4.6, 3.5, 0.78, 0.62, 0.22);
