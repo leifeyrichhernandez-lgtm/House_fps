@@ -18,7 +18,7 @@
         #prompt {
             position: fixed; bottom: 18%; left: 50%;
             transform: translateX(-50%);
-            background: rgba(0, 0, 0, 0.8); color: #fff;
+            background: rgba(0, 0, 0, 0.85); color: #fff;
             padding: 10px 22px; border-radius: 8px; font-size: 16px;
             pointer-events: none; display: none;
             border: 1px solid rgba(255,255,255,0.25);
@@ -30,21 +30,37 @@
             color: #fff; pointer-events: none; user-select: none;
         }
         #hpLabel { font-size: 14px; font-weight: bold; margin-bottom: 6px; }
-        #hpBarBg {
-            width: 220px; height: 18px;
-            background: rgba(255, 255, 255, 0.15);
-            border-radius: 6px; overflow: hidden;
-        }
-        #hpBarFill {
-            width: 100%; height: 100%;
-            background: linear-gradient(90deg, #2ecc71, #27ae60);
-            transition: width 0.2s ease, background 0.2s ease;
-        }
+        #hpBarBg { width: 220px; height: 18px; background: rgba(255, 255, 255, 0.15); border-radius: 6px; overflow: hidden; }
+        #hpBarFill { width: 100%; height: 100%; background: linear-gradient(90deg, #2ecc71, #27ae60); transition: width 0.2s ease; }
         #roomTag {
             position: fixed; top: 20px; left: 24px;
             background: rgba(0, 0, 0, 0.55); color: #fff;
             padding: 8px 14px; border-radius: 8px; font-size: 14px;
             pointer-events: none; user-select: none;
+        }
+        /* Pop-up menuer til Klædeskab og Våbenskab */
+        .modal {
+            display: none; position: fixed; top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(18, 22, 28, 0.96); color: #fff;
+            padding: 24px 28px; border-radius: 14px;
+            border: 2px solid rgba(255, 255, 255, 0.2);
+            min-width: 340px; z-index: 10;
+            box-shadow: 0 15px 40px rgba(0,0,0,0.8);
+        }
+        .modal h2 { margin-top: 0; font-size: 20px; border-bottom: 1px solid rgba(255,255,255,0.15); padding-bottom: 10px; }
+        .menu-btn {
+            display: block; width: 100%; margin: 8px 0; padding: 11px 14px;
+            background: #2c3540; color: #fff; border: 1px solid #485460;
+            border-radius: 8px; font-size: 15px; text-align: left; cursor: pointer;
+        }
+        .menu-btn:hover:not(:disabled) { background: #3d4a59; }
+        .menu-btn.active { background: #1e6b3b; border-color: #2ecc71; font-weight: bold; }
+        .menu-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+        .close-btn {
+            margin-top: 14px; width: 100%; padding: 10px;
+            background: #c0392b; color: #fff; border: none;
+            border-radius: 8px; font-size: 15px; font-weight: bold; cursor: pointer;
         }
     </style>
 </head>
@@ -58,10 +74,36 @@
         <div id="hpBarBg"><div id="hpBarFill"></div></div>
     </div>
 
+    <!-- Menu 1: Character Customization (Klædeskab) -->
+    <div id="wardrobeMenu" class="modal">
+        <h2>Character Customization</h2>
+        <div style="font-size:13px; color:#aaa; margin-bottom:6px;">VÆLG KARAKTER:</div>
+        <button id="btnMand" class="menu-btn active" onclick="setCharacter('mand')">Karakter: Mand</button>
+        <button id="btnKvinde" class="menu-btn" onclick="setCharacter('kvinde')">Karakter: Kvinde</button>
+        
+        <div style="font-size:13px; color:#aaa; margin:14px 0 6px;">FUNDET UDSTYR I HUSET:</div>
+        <button id="btnVest" class="menu-btn" disabled onclick="toggleEquip('vest')">Skudsikker vest (Ikke fundet)</button>
+        <button id="btnWatch" class="menu-btn" disabled onclick="toggleEquip('watch')">Guldur (Ikke fundet)</button>
+        <button id="btnBoots" class="menu-btn" disabled onclick="toggleEquip('boots')">Taktiske støvler (Ikke fundet)</button>
+        <button class="close-btn" onclick="closeMenus()">Luk skab (ESC)</button>
+    </div>
+
+    <!-- Menu 2: Våbenskab -->
+    <div id="gunCabinetMenu" class="modal">
+        <h2>Våbenskab</h2>
+        <div style="font-size:13px; color:#aaa; margin-bottom:6px;">VÆLG DIT VÅBEN:</div>
+        <button id="wepNone" class="menu-btn active" onclick="setWeapon('none')">Ingen våben (Kun hænder)</button>
+        <button id="wepPistol" class="menu-btn" onclick="setWeapon('pistol')">9mm Pistol</button>
+        <button id="wepShotgun" class="menu-btn" onclick="setWeapon('shotgun')">Haglgevær (Shotgun)</button>
+        <button id="wepRifle" class="menu-btn" onclick="setWeapon('rifle')">Maskingevær (Rifle)</button>
+        <button class="close-btn" onclick="closeMenus()">Luk våbenskab (ESC)</button>
+    </div>
+
     <canvas id="game" tabindex="0"></canvas>
 
-    <script src="room.js?v=6"></script>
-    <script src="player.js?v=6"></script>
-    <script src="game.js?v=6"></script>
+    <script src="room.js?v=8"></script>
+    <script src="hands.js?v=8"></script>
+    <script src="player.js?v=8"></script>
+    <script src="game.js?v=8"></script>
 </body>
 </html>
