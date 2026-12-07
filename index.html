@@ -8,51 +8,48 @@
         body { margin: 0; overflow: hidden; background: #87ceeb; font-family: sans-serif; }
         canvas { display: block; width: 100vw; height: 100vh; outline: none; }
         #crosshair {
-            position: fixed; top: 50%; left: 50%;
-            transform: translate(-50%, -50%);
-            color: rgba(255, 255, 255, 0.9);
-            font-size: 28px; font-family: monospace; font-weight: bold;
-            pointer-events: none; user-select: none;
-            text-shadow: 1px 1px 2px #000;
-            transition: transform 0.1s ease;
+            position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            color: rgba(255, 255, 255, 0.9); font-size: 28px; font-family: monospace;
+            font-weight: bold; pointer-events: none; user-select: none; text-shadow: 1px 1px 2px #000;
         }
         #prompt {
-            position: fixed; bottom: 18%; left: 50%;
-            transform: translateX(-50%);
-            background: rgba(0, 0, 0, 0.85); color: #fff;
-            padding: 10px 22px; border-radius: 8px; font-size: 16px;
-            pointer-events: none; display: none;
+            position: fixed; bottom: 18%; left: 50%; transform: translateX(-50%);
+            background: rgba(0, 0, 0, 0.85); color: #fff; padding: 10px 22px;
+            border-radius: 8px; font-size: 16px; pointer-events: none; display: none;
             border: 1px solid rgba(255,255,255,0.25);
         }
         #hud {
             position: fixed; bottom: 24px; left: 24px;
             background: rgba(0, 0, 0, 0.65); padding: 12px 16px;
-            border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 10px; border: 1px solid rgba(255,255,255,0.2);
             color: #fff; pointer-events: none; user-select: none;
         }
         #hpLabel { font-size: 14px; font-weight: bold; margin-bottom: 6px; }
-        #hpBarBg { width: 220px; height: 18px; background: rgba(255, 255, 255, 0.15); border-radius: 6px; overflow: hidden; }
+        #hpBarBg { width: 220px; height: 18px; background: rgba(255,255,255,0.15); border-radius: 6px; overflow: hidden; }
         #hpBarFill { width: 100%; height: 100%; background: linear-gradient(90deg, #2ecc71, #27ae60); transition: width 0.2s ease; }
+        #ammoHud {
+            position: fixed; bottom: 24px; right: 24px;
+            background: rgba(0, 0, 0, 0.65); padding: 12px 18px;
+            border-radius: 10px; border: 1px solid rgba(255,255,255,0.2);
+            color: #fff; pointer-events: none; user-select: none; text-align: right; display: none;
+        }
+        #ammoText { font-size: 22px; font-weight: bold; font-family: monospace; }
+        #reloadHint { font-size: 12px; color: #f1c40f; margin-top: 3px; }
         #roomTag {
             position: fixed; top: 20px; left: 24px;
-            background: rgba(0, 0, 0, 0.55); color: #fff;
-            padding: 8px 14px; border-radius: 8px; font-size: 14px;
-            pointer-events: none; user-select: none;
+            background: rgba(0, 0, 0, 0.55); color: #fff; padding: 8px 14px;
+            border-radius: 8px; font-size: 14px; pointer-events: none; user-select: none;
         }
         #scoreTag {
             position: fixed; top: 20px; right: 24px;
-            background: rgba(0, 0, 0, 0.55); color: #fff;
-            padding: 8px 14px; border-radius: 8px; font-size: 14px;
-            pointer-events: none; user-select: none;
+            background: rgba(0, 0, 0, 0.55); color: #fff; padding: 8px 14px;
+            border-radius: 8px; font-size: 14px; pointer-events: none; user-select: none;
         }
         .modal {
-            display: none; position: fixed; top: 50%; left: 50%;
-            transform: translate(-50%, -50%);
-            background: rgba(18, 22, 28, 0.96); color: #fff;
-            padding: 24px 28px; border-radius: 14px;
-            border: 2px solid rgba(255, 255, 255, 0.2);
-            min-width: 340px; z-index: 10; text-align: center;
-            box-shadow: 0 15px 40px rgba(0,0,0,0.8);
+            display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            background: rgba(18, 22, 28, 0.96); color: #fff; padding: 24px 28px;
+            border-radius: 14px; border: 2px solid rgba(255,255,255,0.2);
+            min-width: 340px; z-index: 10; text-align: center; box-shadow: 0 15px 40px rgba(0,0,0,0.8);
         }
         .modal h2 { margin-top: 0; font-size: 20px; border-bottom: 1px solid rgba(255,255,255,0.15); padding-bottom: 10px; }
         .menu-btn {
@@ -64,9 +61,8 @@
         .menu-btn.active { background: #1e6b3b; border-color: #2ecc71; font-weight: bold; }
         .menu-btn:disabled { opacity: 0.45; cursor: not-allowed; }
         .close-btn {
-            margin-top: 14px; width: 100%; padding: 10px;
-            background: #c0392b; color: #fff; border: none;
-            border-radius: 8px; font-size: 15px; font-weight: bold; cursor: pointer;
+            margin-top: 14px; width: 100%; padding: 10px; background: #c0392b; color: #fff;
+            border: none; border-radius: 8px; font-size: 15px; font-weight: bold; cursor: pointer;
         }
     </style>
 </head>
@@ -79,6 +75,12 @@
     <div id="hud">
         <div id="hpLabel">LIV: <span id="hpText">100</span> / 100</div>
         <div id="hpBarBg"><div id="hpBarFill"></div></div>
+    </div>
+
+    <div id="ammoHud">
+        <div style="font-size:12px; color:#aaa;" id="weaponLabel">PISTOL</div>
+        <div id="ammoText">15 / 15</div>
+        <div id="reloadHint"></div>
     </div>
 
     <div id="wardrobeMenu" class="modal">
@@ -94,24 +96,24 @@
     <div id="gunCabinetMenu" class="modal">
         <h2>Våbenskab</h2>
         <button id="wepNone" class="menu-btn active" onclick="setWeapon('none')">Ingen våben (Kun hænder)</button>
-        <button id="wepPistol" class="menu-btn" onclick="setWeapon('pistol')">9mm Pistol</button>
-        <button id="wepShotgun" class="menu-btn" onclick="setWeapon('shotgun')">Haglgevær (Shotgun)</button>
-        <button id="wepRifle" class="menu-btn" onclick="setWeapon('rifle')">Maskingevær (Rifle)</button>
+        <button id="wepPistol" class="menu-btn" onclick="setWeapon('pistol')">9mm Pistol (15 skud)</button>
+        <button id="wepShotgun" class="menu-btn" onclick="setWeapon('shotgun')">Haglgevær (8 skud)</button>
+        <button id="wepRifle" class="menu-btn" onclick="setWeapon('rifle')">Maskingevær (30 skud)</button>
         <button class="close-btn" onclick="closeMenus()">Luk våbenskab (ESC)</button>
     </div>
 
     <div id="gameOverMenu" class="modal">
-        <h2 style="color:#e74c3c;">DU BLEV NEDKÆMPET! Prøv igen</h2>
+        <h2 style="color:#e74c3c;">DU BLEV NEDKÆMPET!</h2>
         <p>Du nedkæmpede <b id="finalKills">0</b> terrorister.</p>
         <button class="close-btn" style="background:#27ae60;" onclick="location.reload()">Spil igen</button>
     </div>
 
     <canvas id="game" tabindex="0"></canvas>
 
-<script src="room.js?v=11"></script>
-    <script src="hands.js?v=11"></script>
-    <script src="player.js?v=11"></script>
-    <script src="enemies.js?v=11"></script>
-    <script src="game.js?v=11"></script>
+    <script src="room.js?v=12"></script>
+    <script src="hands.js?v=12"></script>
+    <script src="player.js?v=12"></script>
+    <script src="enemies.js?v=12"></script>
+    <script src="game.js?v=12"></script>
 </body>
 </html>
