@@ -2,7 +2,7 @@
 <html lang="da">
 <head>
     <meta charset="UTF-8">
-    <title>Mit 3D Spil</title>
+    <title>Zombie FPS</title>
     <style>
         body { margin: 0; overflow: hidden; }
     </style>
@@ -11,8 +11,8 @@
     <script type="importmap">
         {
             "imports": {
-                "three": "https://unpkg.com",
-                "three/addons/": "https://unpkg.com"
+                "three": "https://jsdelivr.net",
+                "three/addons/": "https://jsdelivr.net"
             }
         }
     </script>
@@ -25,7 +25,7 @@
         const scene = new THREE.Scene();
         const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
         camera.position.y = 1.7;
-        camera.rotation.order = 'YXZ'; // Sikrer naturlig hoveddrejning
+        camera.rotation.order = 'YXZ';
 
         const renderer = new THREE.WebGLRenderer({ antialias: true });
         renderer.setSize(window.innerWidth, window.innerHeight);
@@ -77,12 +77,10 @@
         // 4. Styring uden startmenu
         const controls = new PointerLockControls(camera, document.body);
         
-        // Klik hvor som helst for at låse musen (ingen synlig menu)
         document.body.addEventListener('click', () => {
             if (!controls.isLocked) controls.lock();
         });
 
-        // Mulighed for at kigge rundt ved at trække med musen, før man har klikket
         let isDragging = false;
         document.addEventListener('mousedown', () => isDragging = true);
         document.addEventListener('mouseup', () => isDragging = false);
@@ -94,7 +92,6 @@
             }
         });
 
-        // Tastaturstyring (virker med det samme uden klik!)
         const keys = { w: false, a: false, s: false, d: false };
         document.addEventListener('keydown', (e) => {
             if (e.code === 'KeyW' || e.code === 'ArrowUp') keys.w = true;
@@ -118,7 +115,6 @@
             requestAnimationFrame(animate);
             const delta = clock.getDelta();
 
-            // Gå rundt (virker nu både med og uden låst mus)
             if (keys.w) controls.moveForward(speed * delta);
             if (keys.s) controls.moveForward(-speed * delta);
             if (keys.d) controls.moveRight(speed * delta);
