@@ -408,3 +408,4 @@ gl.drawArrays(gl.TRIANGLES, 0, dyn.vertices.length / 3);
 requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
+}
