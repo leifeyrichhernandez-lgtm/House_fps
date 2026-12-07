@@ -355,22 +355,23 @@ health -= 20;
 z.cooldown = 1.0;
 damageFlash = 0.45;
 updateHUD();
-if (health <= 0) {
-isGameOver = true;
-isPlaying = false;
-if (document.exitPointerLock) document.exitPointerLock();
-document.getElementById('overlay-title').innerText = 'DU DØDE';
-document.getElementById('overlay-desc').innerText = Du nåede til bølge ${wave} og fik ${kills} drab.;
-document.getElementById('weapon-menu').innerHTML = 'PRØV IGEN';
-document.getElementById('overlay').style.display = 'flex';
-}
-}
-}
-}
-}
-render3D();
-}
-requestAnimationFrame(loop);
- </script>
+  if (health <= 0) {
+                isGameOver = true;
+                isPlaying = false;
+                if (document.exitPointerLock) document.exitPointerLock();
+                document.getElementById('overlay-title').innerText = 'DU DØDE';
+                document.getElementById('overlay-desc').innerText = 'Bolge ' + wave + ' | Drab: ' + kills;
+                document.getElementById('weapon-menu').innerHTML = '<button class="play-btn" onclick="location.reload()">PROEV IGEN</button>';
+                document.getElementById('overlay').style.display = 'flex';
+              }
+            }
+          }
+        }
+      }
+
+      render3D();
+    }
+    requestAnimationFrame(loop);
+  </script>
 </body>
 </html>
