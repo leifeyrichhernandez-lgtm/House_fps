@@ -28,24 +28,31 @@ function buildRoom() {
         { id: 'boots', name: 'Taktiske støvler', x: 14.8, y: 0.95, z: 28.5, col: [0.15, 0.15, 0.18], collected: false }
     ];
 
-    function addSolid(x1, z1, x2, z2) {
-        colliders.push({ minX: Math.min(x1, x2), maxX: Math.max(x1, x2), minZ: Math.min(z1, z2), maxZ: Math.max(z1, z2) });
+    // Gemmer nu også højden (maxY), så lave borde ikke stopper høje skud, men høje vægge gør!
+    function addSolid(x1, z1, x2, z2, maxY = H) {
+        colliders.push({
+            minX: Math.min(x1, x2), maxX: Math.max(x1, x2),
+            minZ: Math.min(z1, z2), maxZ: Math.max(z1, z2),
+            minY: 0, maxY
+        });
     }
 
     function addWall(x1, z1, x2, z2, r = 0.91, g = 0.88, b = 0.82) {
         addBox(v, c, x1, 0, z1, x2, H, z2, r, g, b);
-        addSolid(x1, z1, x2, z2);
+        addSolid(x1, z1, x2, z2, H);
     }
 
     function addDoorway(name, axis, pos, center, width = 3.6, r = 0.91, g = 0.88, b = 0.82) {
         const doorH = 4.4, t = 0.35;
         if (axis === 'z') {
             addBox(v, c, center - width/2, doorH, pos - t, center + width/2, H, pos + t, r, g, b);
+            colliders.push({ minX: center - width/2, maxX: center + width/2, minZ: pos - t, maxZ: pos + t, minY: doorH, maxY: H });
             addBox(v, c, center - width/2 - 0.15, 0, pos - t - 0.05, center - width/2, doorH + 0.15, pos + t + 0.05, 0.98, 0.98, 0.98);
             addBox(v, c, center + width/2, 0, pos - t - 0.05, center + width/2 + 0.15, doorH + 0.15, pos + t + 0.05, 0.98, 0.98, 0.98);
             addBox(v, c, center - width/2 - 0.15, doorH, pos - t - 0.05, center + width/2 + 0.15, doorH + 0.15, pos + t + 0.05, 0.98, 0.98, 0.98);
         } else {
             addBox(v, c, pos - t, doorH, center - width/2, pos + t, H, center + width/2, r, g, b);
+            colliders.push({ minX: pos - t, maxX: pos + t, minZ: center - width/2, maxZ: center + width/2, minY: doorH, maxY: H });
             addBox(v, c, pos - t - 0.05, 0, center - width/2 - 0.15, pos + t + 0.05, doorH + 0.15, center - width/2, 0.98, 0.98, 0.98);
             addBox(v, c, pos - t - 0.05, 0, center + width/2, pos + t + 0.05, doorH + 0.15, center + width/2 + 0.15, 0.98, 0.98, 0.98);
             addBox(v, c, pos - t - 0.05, doorH, center - width/2 - 0.15, pos + t + 0.05, doorH + 0.15, center + width/2 + 0.15, 0.98, 0.98, 0.98);
@@ -72,8 +79,8 @@ function buildRoom() {
     // 1. SOVEVÆRELSE
     addFloorCeiling(-20, -20, 20, 20, 0.56, 0.37, 0.21);
     addWall(-20.5, -20.5, 20.5, -20.0);
-    addWall(-20.5, -20.0, -20.0, 20.0);
-    addWall(20.0, -20.0, 20.5, 20.0);
+    addWall(-20.5, -20.0, -20.0, 20.4);
+    addWall(20.0, -20.0, 20.5, 20.4);
     addWall(-20.5, 20.0, -1.8, 20.4);
     addWall(1.8, 20.0, 20.5, 20.4);
     addDoorway('Soveværelsesdør', 'z', 20.2, 0, 3.6);
@@ -94,11 +101,11 @@ function buildRoom() {
     addBox(v, c, -19.5, 0, -19.5, -13.0, 2.4, -19.1, 0.35, 0.20, 0.10);
     addBox(v, c, -19.2, 0.65, -19.0, -13.3, 1.05, -11.8, 0.96, 0.96, 0.96);
     addBox(v, c, -19.25, 0.68, -16.5, -13.25, 1.12, -11.7, 0.20, 0.40, 0.65);
-    addSolid(-19.5, -19.5, -13.0, -11.5);
+    addSolid(-19.5, -19.5, -13.0, -11.5, 1.1);
 
     addBox(v, c, 17.3, 0, -9, 19.8, 5.2, -1, 0.45, 0.28, 0.14);
     addBox(v, c, 17.18, 1.0, -4.4, 17.22, 4.6, -1.7, 0.75, 0.88, 0.95);
-    addSolid(17.15, -9.0, 19.8, -1.0);
+    addSolid(17.15, -9.0, 19.8, -1.0, 5.2);
 
     addBox(v, c, 17.6, 0, 2.0, 19.8, 4.8, 7.0, 0.22, 0.25, 0.28);
     addBox(v, c, 17.5, 0.2, 2.3, 17.6, 4.6, 6.7, 0.30, 0.34, 0.38);
@@ -106,11 +113,10 @@ function buildRoom() {
     addBox(v, c, 17.7, 1.4, 3.2, 18.0, 3.8, 3.4, 0.12, 0.12, 0.12);
     addBox(v, c, 17.7, 1.4, 4.4, 18.0, 3.6, 4.6, 0.35, 0.20, 0.10);
     addBox(v, c, 17.7, 2.4, 5.5, 18.0, 2.8, 5.9, 0.15, 0.15, 0.15);
-    addSolid(17.4, 2.0, 19.8, 7.0);
+    addSolid(17.4, 2.0, 19.8, 7.0, 4.8);
 
     addBox(v, c, -19.5, 1.4, 11.0, -16.0, 1.55, 17.5, 0.42, 0.26, 0.13);
-    addSolid(-19.5, 11.0, -16.0, 17.5);
-        // 2. GANG
+    addSolid(-19.5, 11.0, -16.0, 17.5, 1.55);    // 2. GANG
     addFloorCeiling(-4, 20, 4, 56, 0.50, 0.33, 0.18);
     addBox(v, c, -1.6, 0.01, 21.0, 1.6, 0.04, 54.5, 0.60, 0.14, 0.16);
     addWall(-4.4, 20.0, -4.0, 26.2);
@@ -127,41 +133,43 @@ function buildRoom() {
     addDoorway('Entrédør', 'z', 56.2, 0, 3.6);
     addWall(1.8, 56.0, 4.4, 56.4);
 
-    // 3. KØKKEN
+    // 3. KØKKEN (Nu lukket mod nord!)
     addFloorCeiling(-22, 20, -4, 38, 0.85, 0.85, 0.82, true);
-    addWall(-22.4, 20.0, -22.0, 38.4, 0.94, 0.94, 0.90);
-    addWall(-22.4, 38.0, -4.0, 38.4, 0.94, 0.94, 0.90);
+    addWall(-22.4, 20.0, -20.0, 20.4, 0.94, 0.94, 0.90); // Nordvæg der lukker hullet!
+    addWall(-22.4, 20.0, -22.0, 38.4, 0.94, 0.94, 0.90); // Vestvæg
+    addWall(-22.4, 38.0, -4.0, 38.4, 0.94, 0.94, 0.90);  // Sydvæg mod toilet
     addBox(v, c, -21.9, 0, 21.0, -19.5, 1.8, 36.0, 0.95, 0.95, 0.95);
     addBox(v, c, -21.9, 1.8, 21.0, -19.4, 1.95, 36.0, 0.25, 0.25, 0.28);
     addBox(v, c, -21.9, 0, 20.4, -19.3, 4.5, 22.8, 0.82, 0.85, 0.88);
-    addSolid(-22.0, 20.4, -19.3, 36.0);
+    addSolid(-22.0, 20.4, -19.3, 36.0, 1.95);
     addBox(v, c, -14.0, 1.5, 27.0, -9.5, 1.65, 32.0, 0.55, 0.35, 0.18);
-    addSolid(-14.0, 27.0, -9.5, 32.0);
+    addSolid(-14.0, 27.0, -9.5, 32.0, 1.65);
 
-    // 4. STUE
+    // 4. STUE (Nu lukket mod nord!)
     addFloorCeiling(4, 20, 24, 38, 0.58, 0.39, 0.22);
-    addWall(24.0, 20.0, 24.4, 38.4, 0.92, 0.89, 0.82);
-    addWall(4.0, 38.0, 24.4, 38.4, 0.92, 0.89, 0.82);
+    addWall(20.0, 20.0, 24.4, 20.4, 0.92, 0.89, 0.82); // Nordvæg der lukker hullet!
+    addWall(24.0, 20.0, 24.4, 38.4, 0.92, 0.89, 0.82); // Østvæg
+    addWall(4.0, 38.0, 24.4, 38.4, 0.92, 0.89, 0.82);  // Sydvæg mod gæsteværelse
     addBox(v, c, 9.0, 0.01, 24.0, 19.0, 0.04, 34.0, 0.45, 0.48, 0.52);
     addBox(v, c, 16.5, 0, 23.0, 22.5, 0.9, 25.5, 0.25, 0.28, 0.35);
     addBox(v, c, 20.0, 0, 25.5, 22.5, 0.9, 32.5, 0.25, 0.28, 0.35);
-    addSolid(16.5, 23.0, 22.5, 32.5);
+    addSolid(16.5, 23.0, 22.5, 32.5, 1.0);
     addBox(v, c, 13.5, 0, 26.5, 16.0, 0.85, 30.5, 0.35, 0.20, 0.10);
-    addSolid(13.5, 26.5, 16.0, 30.5);
+    addSolid(13.5, 26.5, 16.0, 30.5, 0.85);
     addBox(v, c, 6.0, 0, 26.0, 7.5, 1.1, 32.0, 0.2, 0.2, 0.2);
     addBox(v, c, 6.4, 1.2, 26.5, 6.7, 3.2, 31.5, 0.08, 0.08, 0.10);
-    addSolid(6.0, 26.0, 7.5, 32.0);
+    addSolid(6.0, 26.0, 7.5, 32.0, 3.2);
 
     // 5. TOILET
     addFloorCeiling(-18, 38, -4, 54, 0.78, 0.86, 0.90, true);
     addWall(-18.4, 38.0, -18.0, 54.4, 0.88, 0.93, 0.95);
     addWall(-18.4, 54.0, -4.0, 54.4, 0.88, 0.93, 0.95);
     addBox(v, c, -17.8, 0, 41.0, -15.5, 0.95, 42.6, 0.98, 0.98, 0.98);
-    addSolid(-17.8, 41.0, -15.5, 42.6);
+    addSolid(-17.8, 41.0, -15.5, 42.6, 1.0);
     addBox(v, c, -17.8, 0, 48.0, -15.6, 1.65, 51.5, 0.95, 0.95, 0.95);
-    addSolid(-17.8, 48.0, -15.6, 51.5);
+    addSolid(-17.8, 48.0, -15.6, 51.5, 1.65);
     addBox(v, c, -11.0, 0, 38.5, -5.0, 0.25, 43.0, 0.90, 0.90, 0.92);
-    addSolid(-11.0, 38.5, -5.0, 43.0);
+    addSolid(-11.0, 38.5, -5.0, 43.0, 0.3);
 
     // 6. VÆRELSE
     addFloorCeiling(4, 38, 20, 54, 0.56, 0.37, 0.21);
@@ -169,9 +177,9 @@ function buildRoom() {
     addWall(4.0, 54.0, 20.4, 54.4, 0.88, 0.91, 0.86);
     addBox(v, c, 14.0, 0, 47.0, 19.5, 0.9, 53.5, 0.35, 0.20, 0.10);
     addBox(v, c, 14.2, 0.9, 47.2, 19.3, 1.1, 53.3, 0.25, 0.55, 0.35);
-    addSolid(14.0, 47.0, 19.5, 53.5);
+    addSolid(14.0, 47.0, 19.5, 53.5, 1.1);
     addBox(v, c, 15.5, 1.3, 40.0, 18.5, 1.45, 44.5, 0.42, 0.26, 0.13);
-    addSolid(15.5, 40.0, 18.5, 44.5);
+    addSolid(15.5, 40.0, 18.5, 44.5, 1.45);
 
     // 7. ENTRÉ
     addFloorCeiling(-7, 56, 7, 68, 0.45, 0.45, 0.48, true);
@@ -195,16 +203,16 @@ function buildRoom() {
     }
     addBox(v, c, -2.5, -0.01, 68.2, 2.5, 0.03, 145, 0.62, 0.62, 0.64);
 
-    addBox(v, c, ox1, 0, oz1, ox2, 3.2, oz1+0.6, 0.45, 0.30, 0.18); addSolid(ox1, oz1, ox2, oz1+0.6);
-    addBox(v, c, ox1, 0, oz2-0.6, ox2, 3.2, oz2, 0.45, 0.30, 0.18); addSolid(ox1, oz2-0.6, ox2, oz2);
-    addBox(v, c, ox1, 0, oz1, ox1+0.6, 3.2, oz2, 0.45, 0.30, 0.18); addSolid(ox1, oz1, ox1+0.6, oz2);
-    addBox(v, c, ox2-0.6, 0, oz1, ox2, 3.2, oz2, 0.45, 0.30, 0.18); addSolid(ox2-0.6, oz1, ox2, oz2);
+    addBox(v, c, ox1, 0, oz1, ox2, 3.2, oz1+0.6, 0.45, 0.30, 0.18); addSolid(ox1, oz1, ox2, oz1+0.6, 3.2);
+    addBox(v, c, ox1, 0, oz2-0.6, ox2, 3.2, oz2, 0.45, 0.30, 0.18); addSolid(ox1, oz2-0.6, ox2, oz2, 3.2);
+    addBox(v, c, ox1, 0, oz1, ox1+0.6, 3.2, oz2, 0.45, 0.30, 0.18); addSolid(ox1, oz1, ox1+0.6, oz2, 3.2);
+    addBox(v, c, ox2-0.6, 0, oz1, ox2, 3.2, oz2, 0.45, 0.30, 0.18); addSolid(ox2-0.6, oz1, ox2, oz2, 3.2);
 
     function addTree(tx, tz) {
         addBox(v, c, tx-0.6, 0, tz-0.6, tx+0.6, 4.5, tz+0.6, 0.40, 0.25, 0.12);
         addBox(v, c, tx-3.0, 4.5, tz-3.0, tx+3.0, 8.5, tz+3.0, 0.15, 0.42, 0.16);
         addBox(v, c, tx-2.0, 8.5, tz-2.0, tx+2.0, 11.0, tz+2.0, 0.18, 0.48, 0.19);
-        addSolid(tx-0.8, tz-0.8, tx+0.8, tz+0.8);
+        addSolid(tx-0.8, tz-0.8, tx+0.8, tz+0.8, 11.0);
     }
     const treeCoords = [[-35,80],[35,85],[-55,110],[50,115],[-75,40],[75,35],[-65,-15],[65,-10],[-25,125],[28,130]];
     for (const [tx, tz] of treeCoords) addTree(tx, tz);
@@ -212,7 +220,7 @@ function buildRoom() {
     const crates = [[-12, 82], [14, 86], [-8, 102], [10, 108], [-28, 95], [30, 98]];
     for (const [cx, cz] of crates) {
         addBox(v, c, cx-1.5, 0, cz-1.5, cx+1.5, 2.2, cz+1.5, 0.58, 0.40, 0.20);
-        addSolid(cx-1.5, cz-1.5, cx+1.5, cz+1.5);
+        addSolid(cx-1.5, cz-1.5, cx+1.5, cz+1.5, 2.2);
     }
 
     return { vertices: v, colors: c, colliders, doors, items };
