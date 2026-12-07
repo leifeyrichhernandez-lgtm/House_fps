@@ -333,3 +333,69 @@
       for (let i = 0; i < zombies.length; i++) {
         ctx.fillRect(ox + zombies[i].x * mapScale - 2, oy + zombies[i].y * mapScale - 2, 4, 4);
       }
+ctx.fillStyle = '#00ff88';
+ctx.fillRect(ox + player.x * mapScale - 2, oy + player.y * mapScale - 2, 5, 5);
+if (damageFlash > 0) {
+ctx.fillStyle = 'rgba(200, 0, 0, ' + damageFlash + ')';
+ctx.fillRect(0, 0, w, h);
+}
+}
+spawnWave(wave);
+updateHUD();
+let lastTime = performance.now();
+function loop(now) {
+requestAnimationFrame(loop);
+const dt = Math.min((now - lastTime) / 1000, 0.1);
+lastTime = now;
+if (isPlaying && !isGameOver) {
+const moveSpeed = 4.2 * dt;
+const rotSpeed = 2.4 * dt;
+if (keys['ArrowLeft']) player.dir -= rotSpeed;
+if (keys['ArrowRight']) player.dir += rotSpeed;
+let mx = 0, my = 0;
+if (keys['KeyW']) { mx += Math.cos(player.dir) * moveSpeed; my += Math.sin(player.dir) * moveSpeed; }
+if (keys['KeyS']) { mx -= Math.cos(player.dir) * moveSpeed; my -= Math.sin(player.dir) * moveSpeed; }
+if (keys['KeyA']) { mx += Math.sin(player.dir) * moveSpeed; my -= Math.cos(player.dir) * moveSpeed; }
+if (keys['KeyD']) { mx -= Math.sin(player.dir) * moveSpeed; my += Math.cos(player.dir) * moveSpeed; }
+if (canMove(player.x + mx, player.y)) player.x += mx;
+if (canMove(player.x, player.y + my)) player.y += my;
+if (recoilOffset > 0) recoilOffset = Math.max(0, recoilOffset - dt * 180);
+if (muzzleTimer > 0) muzzleTimer -= dt;
+if (damageFlash > 0) damageFlash = Math.max(0, damageFlash - dt * 1.5);
+for (let i = 0; i < zombies.length; i++) {
+const z = zombies[i];
+if (z.hitFlash > 0) z.hitFlash -= dt;
+const dx = player.x - z.x, dy = player.y - z.y;
+const dist = Math.hypot(dx, dy);
+if (dist > 0.85) {
+const vx = (dx / dist) * z.speed * dt;
+const vy = (dy / dist) * z.speed * dt;
+if (canMove(z.x + vx, z.y)) z.x += vx;
+if (canMove(z.x, z.y + vy)) z.y += vy;
+} else {
+z.cooldown -= dt;
+if (z.cooldown <= 0) {
+health -= 20;
+z.cooldown = 1.0;
+damageFlash = 0.45;
+updateHUD();
+if (health <= 0) {
+isGameOver = true;
+isPlaying = false;
+if (document.exitPointerLock) document.exitPointerLock();
+document.getElementById('overlay-title').innerText = 'DU DODE';
+document.getElementById('overlay-desc').innerText = 'Bolge ' + wave + ' | Drab: ' + kills;
+document.getElementById('weapon-menu').innerHTML = 'PROEV IGEN';
+document.getElementById('overlay').style.display = 'flex';
+}
+}
+}
+}
+}
+render3D();
+}
+requestAnimationFrame(loop);
+ ```html
+     </script>
+   </body>
+   </html>
