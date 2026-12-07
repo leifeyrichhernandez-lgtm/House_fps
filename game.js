@@ -1,5 +1,3 @@
-// game.js - Styring, skydning, sigte-zoom, menuer og spil-loop
-
 const canvas = document.getElementById('game');
 const gl = canvas.getContext('webgl');
 const promptEl = document.getElementById('prompt');
@@ -12,7 +10,6 @@ const gunCabinetMenu = document.getElementById('gunCabinetMenu');
 const gameOverMenu = document.getElementById('gameOverMenu');
 canvas.focus();
 
-// 1. WebGL Opsætning
 const vsSource = 'attribute vec3 aPos; attribute vec3 aColor; uniform mat4 uMatrix; varying vec3 vColor; void main() { gl_Position = uMatrix * vec4(aPos, 1.0); vColor = aColor; }';
 const fsSource = 'precision mediump float; varying vec3 vColor; void main() { gl_FragColor = vec4(vColor, 1.0); }';
 
@@ -48,7 +45,6 @@ const aColLoc = gl.getAttribLocation(program, 'aColor');
 gl.enableVertexAttribArray(aPosLoc);
 gl.enableVertexAttribArray(aColLoc);
 
-// 2. Spillerens tilstand, Udstyr & Våben
 let px = 0, pz = 6, hp = 100, maxHp = 100;
 let character = 'mand', weapon = 'none';
 let yaw = 0, pitch = 0, walkCycle = 0, menuOpen = false, isDead = false;
@@ -139,12 +135,9 @@ function getNearbyItem() {
         if (!it.collected && Math.hypot(px - it.x, pz - it.z) < 3.5) return it;
     }
     return null;
-}
-
-// 3. Skydning med valgt våben
-function shootWeapon(py) {
+}function shootWeapon(py) {
     if (weapon === 'none' || fireCooldown > 0) return;
-    muzzleFlash = 0.06; // Lysglimt i 0.06 sek
+    muzzleFlash = 0.06;
 
     const cy = Math.cos(yaw), sy = Math.sin(yaw);
     const cp = Math.cos(pitch), sp = Math.sin(pitch);
@@ -162,7 +155,7 @@ function shootWeapon(py) {
             spawnBullet(px + fx*1.0, py - 0.15 + fy*1.0, pz + fz*1.0, sx, sy2, sz, 25, true);
         }
     } else if (weapon === 'rifle') {
-        fireCooldown = 0.11; // Hurtig fuldautomatisk ild
+        fireCooldown = 0.11;
         const sx = fx + (Math.random() - 0.5) * 0.03;
         const sy2 = fy + (Math.random() - 0.5) * 0.03;
         const sz = fz + (Math.random() - 0.5) * 0.03;
@@ -170,8 +163,7 @@ function shootWeapon(py) {
     }
 }
 
-// 4. Tastatur & Mus (Venstreklik = Skyd, Højreklik = Sigte/Zoom)
-window.addEventListener('contextmenu', e => e.preventDefault()); // Slå højreklik-menu fra
+window.addEventListener('contextmenu', e => e.preventDefault());
 window.addEventListener('keydown', e => {
     const code = e.code, key = e.key.toLowerCase();
     if (code === 'Escape' && menuOpen && !isDead) { closeMenus(); return; }
@@ -209,7 +201,6 @@ window.addEventListener('mousemove', e => {
     }
 });
 
-// 5. Kollision
 function canMoveTo(nx, nz) {
     const r = 0.55;
     for (const box of roomData.colliders) {
@@ -228,7 +219,6 @@ function canMoveTo(nx, nz) {
     return true;
 }
 
-// 6. Kamera-matrix (inkl. Zoom når man sigter med højreklik)
 let currentFov = 1.15;
 function getMatrix(aspect, headBobY = 0) {
     const targetFov = (isAiming && weapon !== 'none') ? 0.65 : 1.15;
@@ -240,89 +230,98 @@ function getMatrix(aspect, headBobY = 0) {
     const proj = [f/aspect,0,0,0, 0,f,0,0, 0,0,(far+near)*nf,-1, 0,0,2*far*near*nf,0];
     const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
     const rx = cy, ry = 0, rz = sy, ux = sy*sp, uy = cp, uz = -cy*sp, fx = sy*cp, fy = -sp, fz = -cy*cp;
-    const view = [
-rx, ux, -fx, 0, ry, uy, -fy, 0, rz, uz, -fz, 0,
--(rxpx+rypy+rzpz), -(uxpx+uypy+uzpz), -(-fxpx-fypy-fzpz), 1
-];
-const out = new Float32Array(16);
-for (let i = 0; i < 4; i++) {
-for (let j = 0; j < 4; j++) {
-out[j4+i] = proj[04+i]view[j4+0] + proj[14+i]view[j4+1] + proj[24+i]view[j4+2] + proj[34+i]view[j4+3];
+    const view = [rx, ux, -fx, 0, ry, uy, -fy, 0, rz, uz, -fz, 0, -(rx*px+ry*py+rz*pz), -(ux*px+uy*py+uz*pz), -(-fx*px-fy*py-fz*pz), 1];
+    const out = new Float32Array(16);
+    for (let i = 0; i < 4; i++) {
+        for (let j = 0; j < 4; j++) {
+            out[j*4+i] = proj[0*4+i]*view[j*4+0] + proj[1*4+i]*view[j*4+1] + proj[2*4+i]*view[j*4+2] + proj[3*4+i]*view[j*4+3];
+        }
+    }
+    return { matrix: out, py };
 }
-}
-return { matrix: out, py };
-}
+
 const uMatrix = gl.getUniformLocation(program, 'uMatrix');
 gl.enable(gl.DEPTH_TEST);
 let lastTime = performance.now();
+
 function loop(now) {
-const dt = Math.min((now - lastTime) / 1000, 0.1);
-lastTime = now;
-if (canvas.width !== window.innerWidth || canvas.height !== window.innerHeight) {
-canvas.width = window.innerWidth; canvas.height = window.innerHeight;
-gl.viewport(0, 0, canvas.width, canvas.height);
-}
-if (fireCooldown > 0) fireCooldown -= dt;
-if (muzzleFlash > 0) muzzleFlash -= dt;
-// Langsommere bevægelse når man sigter med højreklik
-const baseSpeed = isAiming ? 4.2 : 8.5;
-const speed = baseSpeed * dt;
-const forwardX = Math.sin(yaw), forwardZ = -Math.cos(yaw);
-const rightX = Math.cos(yaw), rightZ = Math.sin(yaw);
-let moveX = 0, moveZ = 0;
-if (!menuOpen) {
-if (keys['KeyW'] || keys['w']) { moveX += forwardX; moveZ += forwardZ; }
-if (keys['KeyS'] || keys['s']) { moveX -= forwardX; moveZ -= forwardZ; }
-if (keys['KeyD'] || keys['d']) { moveX += rightX;   moveZ += rightZ; }
-if (keys['KeyA'] || keys['a']) { moveX -= rightX;   moveZ -= rightZ; }
-}
-const isMoving = (moveX !== 0 || moveZ !== 0);
-if (isMoving) {
-walkCycle += dt * (isAiming ? 6 : 10);
-const len = Math.hypot(moveX, moveZ);
-const stepX = (moveX / len) * speed, stepZ = (moveZ / len) * speed;
-if (canMoveTo(px + stepX, pz)) px += stepX;
-if (canMoveTo(px, pz + stepZ)) pz += stepZ;
-} else {
-walkCycle = 0;
-}
-roomNameEl.textContent = getCurrentRoom();
-const nearItem = getNearbyItem(), nearDoor = getNearbyDoor();
-if (menuOpen) promptEl.style.display = 'none';
-else if (nearItem) { promptEl.innerHTML = 'Tryk E for at samle ' + nearItem.name + ' op'; promptEl.style.display = 'block'; }
-else if (nearDoor) { promptEl.innerHTML = 'Tryk E for at ' + (nearDoor.open ? 'lukke' : 'åbne') + ' ' + nearDoor.name + ''; promptEl.style.display = 'block'; }
-else if (isNearWardrobe()) { promptEl.innerHTML = 'Tryk E for at åbne Character Customization'; promptEl.style.display = 'block'; }
-else if (isNearGunCabinet()) { promptEl.innerHTML = 'Tryk E for at åbne Våbenskab'; promptEl.style.display = 'block'; }
-else promptEl.style.display = 'none';
-// Lyseblå dagshimmel udenfor!
-gl.clearColor(0.53, 0.81, 0.98, 1.0);
-gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-const headBobY = isMoving ? Math.abs(Math.sin(walkCycle)) * (isAiming ? 0.015 : 0.045) : 0;
-const cam = getMatrix(canvas.width / canvas.height, headBobY);
-gl.uniformMatrix4fv(uMatrix, false, cam.matrix);
-if (isFiring && !menuOpen) shootWeapon(cam.py);
-gl.bindBuffer(gl.ARRAY_BUFFER, roomPosBuf);
-gl.vertexAttribPointer(aPosLoc, 3, gl.FLOAT, false, 0, 0);
-gl.bindBuffer(gl.ARRAY_BUFFER, roomColBuf);
-gl.vertexAttribPointer(aColLoc, 3, gl.FLOAT, false, 0, 0);
-gl.drawArrays(gl.TRIANGLES, 0, roomData.vertices.length / 3);
-const swing = isMoving ? Math.sin(walkCycle) * 0.24 : 0;
-const dyn = buildDynamicMesh(px, pz, yaw, character, equipped, swing, roomData.doors, roomData.items, dt);
-buildFirstPersonHands(dyn.vertices, dyn.colors, px, cam.py, pz, yaw, pitch, character, walkCycle, isMoving, equipped, weapon, isAiming, muzzleFlash);
-// Opdater patroner & terrorister
-updateCombat(dyn.vertices, dyn.colors, px, cam.py, pz, roomData.doors, canMoveTo, (dmg) => {
-const mult = equipped.vest ? 0.5 : 1.0; // Skudsikker vest halverer skaden!
-updateHP(hp - dmg * mult);
-}, (totalKills) => {
-killCountEl.textContent = totalKills;
-}, dt);
-gl.bindBuffer(gl.ARRAY_BUFFER, dynPosBuf);
-gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(dyn.vertices), gl.DYNAMIC_DRAW);
-gl.vertexAttribPointer(aPosLoc, 3, gl.FLOAT, false, 0, 0);
-gl.bindBuffer(gl.ARRAY_BUFFER, dynColBuf);
-gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(dyn.colors), gl.DYNAMIC_DRAW);
-gl.vertexAttribPointer(aColLoc, 3, gl.FLOAT, false, 0, 0);
-gl.drawArrays(gl.TRIANGLES, 0, dyn.vertices.length / 3);
-requestAnimationFrame(loop);
+    const dt = Math.min((now - lastTime) / 1000, 0.1);
+    lastTime = now;
+
+    if (canvas.width !== window.innerWidth || canvas.height !== window.innerHeight) {
+        canvas.width = window.innerWidth; canvas.height = window.innerHeight;
+        gl.viewport(0, 0, canvas.width, canvas.height);
+    }
+
+    if (fireCooldown > 0) fireCooldown -= dt;
+    if (muzzleFlash > 0) muzzleFlash -= dt;
+
+    const baseSpeed = isAiming ? 4.2 : 8.5;
+    const speed = baseSpeed * dt;
+    const forwardX = Math.sin(yaw), forwardZ = -Math.cos(yaw);
+    const rightX = Math.cos(yaw), rightZ = Math.sin(yaw);
+
+    let moveX = 0, moveZ = 0;
+    if (!menuOpen) {
+        if (keys['KeyW'] || keys['w']) { moveX += forwardX; moveZ += forwardZ; }
+        if (keys['KeyS'] || keys['s']) { moveX -= forwardX; moveZ -= forwardZ; }
+        if (keys['KeyD'] || keys['d']) { moveX += rightX;   moveZ += rightZ; }
+        if (keys['KeyA'] || keys['a']) { moveX -= rightX;   moveZ -= rightZ; }
+    }
+
+    const isMoving = (moveX !== 0 || moveZ !== 0);
+    if (isMoving) {
+        walkCycle += dt * (isAiming ? 6 : 10);
+        const len = Math.hypot(moveX, moveZ);
+        const stepX = (moveX / len) * speed, stepZ = (moveZ / len) * speed;
+        if (canMoveTo(px + stepX, pz)) px += stepX;
+        if (canMoveTo(px, pz + stepZ)) pz += stepZ;
+    } else {
+        walkCycle = 0;
+    }
+
+    roomNameEl.textContent = getCurrentRoom();
+    const nearItem = getNearbyItem(), nearDoor = getNearbyDoor();
+    if (menuOpen) promptEl.style.display = 'none';
+    else if (nearItem) { promptEl.innerHTML = 'Tryk <b>E</b> for at samle <b>' + nearItem.name + '</b> op'; promptEl.style.display = 'block'; }
+    else if (nearDoor) { promptEl.innerHTML = 'Tryk <b>E</b> for at ' + (nearDoor.open ? 'lukke' : 'åbne') + ' <b>' + nearDoor.name + '</b>'; promptEl.style.display = 'block'; }
+    else if (isNearWardrobe()) { promptEl.innerHTML = 'Tryk <b>E</b> for at åbne <b>Character Customization</b>'; promptEl.style.display = 'block'; }
+    else if (isNearGunCabinet()) { promptEl.innerHTML = 'Tryk <b>E</b> for at åbne <b>Våbenskab</b>'; promptEl.style.display = 'block'; }
+    else promptEl.style.display = 'none';
+
+    gl.clearColor(0.53, 0.81, 0.98, 1.0);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    const headBobY = isMoving ? Math.abs(Math.sin(walkCycle)) * (isAiming ? 0.015 : 0.045) : 0;
+    const cam = getMatrix(canvas.width / canvas.height, headBobY);
+    gl.uniformMatrix4fv(uMatrix, false, cam.matrix);
+
+    if (isFiring && !menuOpen) shootWeapon(cam.py);
+
+    gl.bindBuffer(gl.ARRAY_BUFFER, roomPosBuf);
+    gl.vertexAttribPointer(aPosLoc, 3, gl.FLOAT, false, 0, 0);
+    gl.bindBuffer(gl.ARRAY_BUFFER, roomColBuf);
+    gl.vertexAttribPointer(aColLoc, 3, gl.FLOAT, false, 0, 0);
+    gl.drawArrays(gl.TRIANGLES, 0, roomData.vertices.length / 3);
+
+    const swing = isMoving ? Math.sin(walkCycle) * 0.24 : 0;
+    const dyn = buildDynamicMesh(px, pz, yaw, character, equipped, swing, roomData.doors, roomData.items, dt);
+    buildFirstPersonHands(dyn.vertices, dyn.colors, px, cam.py, pz, yaw, pitch, character, walkCycle, isMoving, equipped, weapon, isAiming, muzzleFlash);
+
+    updateCombat(dyn.vertices, dyn.colors, px, cam.py, pz, roomData.doors, canMoveTo, (dmg) => {
+        const mult = equipped.vest ? 0.5 : 1.0;
+        updateHP(hp - dmg * mult);
+    }, (totalKills) => {
+        killCountEl.textContent = totalKills;
+    }, dt);
+
+    gl.bindBuffer(gl.ARRAY_BUFFER, dynPosBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(dyn.vertices), gl.DYNAMIC_DRAW);
+    gl.vertexAttribPointer(aPosLoc, 3, gl.FLOAT, false, 0, 0);
+    gl.bindBuffer(gl.ARRAY_BUFFER, dynColBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(dyn.colors), gl.DYNAMIC_DRAW);
+    gl.vertexAttribPointer(aColLoc, 3, gl.FLOAT, false, 0, 0);
+    gl.drawArrays(gl.TRIANGLES, 0, dyn.vertices.length / 3);
+
+    requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
