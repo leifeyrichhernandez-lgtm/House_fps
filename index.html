@@ -7,26 +7,28 @@
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; font-family: 'Courier New', monospace; }
     body { overflow: hidden; background: #050505; color: #e0e0e0; }
+    canvas { display: block; width: 100vw; height: 100vh; }
     #hud { position: fixed; inset: 0; pointer-events: none; display: flex; flex-direction: column; justify-content: space-between; padding: 24px; }
-    .top-bar, .bottom-bar { display: flex; justify-content: space-between; font-size: 1.4rem; font-weight: bold; }
+    .top-bar, .bottom-bar { display: flex; justify-content: space-between; font-size: 1.4rem; font-weight: bold; text-shadow: 2px 2px 4px #000; }
     #health-display { color: #ff4d4d; }
     #ammo-display { color: #ffd166; }
-    #crosshair { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); font-size: 24px; }
-    #hitmarker { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); font-size: 28px; color: #ff2a2a; opacity: 0; }
-    #reload-hint { position: fixed; top: 58%; left: 50%; transform: translateX(-50%); color: #ff4d4d; font-weight: bold; display: none; }
+    #crosshair { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); font-size: 26px; color: rgba(255,255,255,0.85); }
+    #hitmarker { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); font-size: 32px; color: #ff2a2a; opacity: 0; }
+    #reload-hint { position: fixed; top: 58%; left: 50%; transform: translateX(-50%); color: #ff4d4d; font-weight: bold; display: none; text-shadow: 2px 2px 4px #000; }
     #overlay { position: fixed; inset: 0; background: rgba(5, 5, 8, 0.92); display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 22px; z-index: 10; padding: 20px; }
     #overlay h1 { font-size: 3rem; color: #cc2929; letter-spacing: 3px; }
     .weapon-grid { display: flex; gap: 16px; flex-wrap: wrap; justify-content: center; max-width: 820px; }
-    .weapon-card { background: #121418; border: 2px solid #333; padding: 18px; width: 240px; display: flex; flex-direction: column; gap: 10px; transition: border-color 0.2s, transform 0.15s; }
+    .weapon-card { background: #121418; border: 2px solid #333; padding: 18px; width: 240px; display: flex; flex-direction: column; gap: 10px; transition: 0.2s; }
     .weapon-card:hover { border-color: #cc2929; transform: translateY(-4px); }
     .weapon-card h2 { color: #ffd166; font-size: 1.2rem; }
     .weapon-card p { font-size: 0.9rem; color: #aaa; line-height: 1.4; flex-grow: 1; }
     .play-btn { padding: 12px; font-size: 1rem; font-weight: bold; background: #cc2929; color: white; border: none; cursor: pointer; }
     .play-btn:hover { background: #ff3b3b; }
   </style>
-  <script src="https://jsdelivr.net"></script>
 </head>
 <body>
+  <canvas id="game"></canvas>
+
   <div id="hud">
     <div class="top-bar"><div id="wave-display">BØLGE: 1</div><div id="score-display">DRAB: 0</div></div>
     <div id="crosshair">+</div>
@@ -36,12 +38,12 @@
   </div>
 
   <div id="overlay">
-    <h1 id="overlay-title">DEAD NIGHT FPS</h1>
-    <p id="overlay-desc">WASD = Bevæg dig | Mus = Kig rundt | Klik = Skyd | R = Reload<br>Vælg din pistol for at starte:</p>
+    <h1 id="overlay-title">DEAD NIGHT 3D</h1>
+    <p id="overlay-desc">WASD = Bevæg dig | Mus eller Pile = Kig rundt | Klik / Space = Skyd | R = Reload<br>Vælg din pistol for at starte:</p>
     <div class="weapon-grid" id="weapon-menu">
       <div class="weapon-card">
         <h2>REVOLVER .357</h2>
-        <p>6 skud i tromlen. Præcis og kraftig. Instant kill ved headshot.</p>
+        <p>6 skud i tromlen. Præcis og kraftig. 2 skud pr. zombie.</p>
         <button class="play-btn" onclick="startWithWeapon('revolver')">SPIL MED REVOLVER</button>
       </div>
       <div class="weapon-card">
@@ -51,210 +53,324 @@
       </div>
       <div class="weapon-card">
         <h2>DESERT EAGLE</h2>
-        <p>7 skud. Ekstrem skade – dræber zombier med ét skud i kroppen!</p>
+        <p>7 skud. Ekstrem skade – dræber zombier med ét skud!</p>
         <button class="play-btn" onclick="startWithWeapon('deagle')">SPIL MED DEAGLE</button>
       </div>
     </div>
   </div> <script>
+    const canvas = document.getElementById('game');
+    const ctx = canvas.getContext('2d');
+
+    function resize() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
     const WEAPONS = {
-      revolver: { name: 'Revolver', maxAmmo: 6, bodyDmg: 50, headDmg: 100, reloadTime: 1100, recoil: 0.25, color: 0x444444, barrelLen: 0.45 },
-      pistol:   { name: '9mm',      maxAmmo: 12, bodyDmg: 35, headDmg: 100, reloadTime: 750,  recoil: 0.14, color: 0x222222, barrelLen: 0.34 },
-      deagle:   { name: 'Deagle',   maxAmmo: 7, bodyDmg: 100, headDmg: 150, reloadTime: 1300, recoil: 0.42, color: 0x888888, barrelLen: 0.50 }
+      revolver: { name: 'Revolver', maxAmmo: 6,  dmg: 55,  reloadTime: 1000, recoil: 35, color: '#777', barrel: '#555' },
+      pistol:   { name: '9mm',      maxAmmo: 12, dmg: 35,  reloadTime: 700,  recoil: 20, color: '#333', barrel: '#222' },
+      deagle:   { name: 'Deagle',   maxAmmo: 7,  dmg: 100, reloadTime: 1250, recoil: 55, color: '#bbb', barrel: '#888' }
     };
 
-    let currentWeapon = WEAPONS.revolver;
+    let weapon = WEAPONS.revolver;
     let health = 100, ammo = 6, isReloading = false, wave = 1, kills = 0;
-    let isGameOver = false, isPlaying = false, isLocked = false;
+    let isPlaying = false, isGameOver = false, recoilOffset = 0, muzzleTimer = 0, damageFlash = 0;
 
-    const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x050608);
-    scene.fog = new THREE.FogExp2(0x050608, 0.065);
+    // 16x16 3D-bane (1 = mørk mur, 0 = fri bane)
+    const MAP = [,
+ ,
+ ,
+ ,
+ ,
+ ,
+ ,
+ ,
+ ,
+ ,
+ ,
+ ,
+ ,
+ ,
+ ,
+      [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]
+    ];
 
-    const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 100);
-    camera.position.set(0, 1.7, 0);
-    camera.rotation.order = 'YXZ';
+    const player = { x: 8.0, y: 8.0, dir: 0 };
+    let zombies = [];
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true });
-    renderer.setSize(window.innerWidth, window.innerHeight);
-    document.body.appendChild(renderer.domElement);
-
-    scene.add(new THREE.AmbientLight(0x1a2233, 0.7));
-    const flashlight = new THREE.SpotLight(0xfffaed, 28, 35, Math.PI / 5, 0.4, 1);
-    flashlight.position.set(0.2, -0.1, 0);
-    flashlight.target.position.set(0, 0, -10);
-    camera.add(flashlight, flashlight.target);
-
-    const muzzleFlash = new THREE.PointLight(0xffaa33, 0, 12);
-    muzzleFlash.position.set(0.3, -0.2, -1.2);
-    camera.add(muzzleFlash);
-    scene.add(camera);
-
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(100, 100), new THREE.MeshStandardMaterial({ color: 0x1a1c1a }));
-    floor.rotation.x = -Math.PI / 2;
-    scene.add(floor);
-
-    for (let i = 0; i < 24; i++) {
-      const pillar = new THREE.Mesh(new THREE.BoxGeometry(1.5, 5, 1.5), new THREE.MeshStandardMaterial({ color: 0x2b2d30 }));
-      let x = (Math.random() - 0.5) * 70, z = (Math.random() - 0.5) * 70;
-      if (Math.hypot(x, z) < 8) x += 12;
-      pillar.position.set(x, 2.5, z);
-      scene.add(pillar);
-    }
-
-    const gunGroup = new THREE.Group();
-    const gunMat = new THREE.MeshStandardMaterial({ color: 0x444444, metalness: 0.8, roughness: 0.3 });
-    const barrel = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.08, 0.45), gunMat);
-    barrel.position.set(0, 0.04, -0.2);
-    const grip = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.2, 0.09), new THREE.MeshStandardMaterial({ color: 0x3b2314 }));
-    grip.position.set(0, -0.09, 0.06);
-    grip.rotation.x = 0.25;
-    gunGroup.add(barrel, grip);
-    gunGroup.position.set(0.32, -0.28, -0.5);
-    camera.add(gunGroup);
-    let gunRecoil = 0;
-
-    const zombies = [], zombieTargets = [];
-    function spawnZombie() {
-      const group = new THREE.Group();
-      const body = new THREE.Mesh(new THREE.BoxGeometry(0.7, 1.3, 0.4), new THREE.MeshStandardMaterial({ color: 0x2e4a32 }));
-      body.position.y = 0.65;
-      body.userData = { type: 'body', parentGroup: group };
-      const head = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.42, 0.42), new THREE.MeshStandardMaterial({ color: 0x5c7a58 }));
-      head.position.y = 1.55;
-      head.userData = { type: 'head', parentGroup: group };
-      group.add(body, head);
-      const angle = Math.random() * Math.PI * 2, dist = 20 + Math.random() * 14;
-      group.position.set(camera.position.x + Math.cos(angle) * dist, 0, camera.position.z + Math.sin(angle) * dist);
-      group.userData = { hp: 100, speed: 2.2 + Math.random() * (0.4 + wave * 0.15), attackCooldown: 0 };
-      scene.add(group);
-      zombies.push(group);
-      zombieTargets.push(body, head);
-    }
-
-    function startWave(w) {
+    function spawnWave(w) {
       document.getElementById('wave-display').innerText = `BØLGE: ${w}`;
-      for (let i = 0; i < 4 + w * 2; i++) spawnZombie();
+      zombies = [];
+      const count = 3 + w * 2;
+      for (let i = 0; i < count; i++) {
+        let zx, zy;
+        do {
+          zx = 1.5 + Math.random() * 13;
+          zy = 1.5 + Math.random() * 13;
+        } while (MAP[Math.floor(zy)][Math.floor(zx)] === 1 || Math.hypot(zx - player.x, zy - player.y) < 4.5);
+        zombies.push({ x: zx, y: zy, hp: 100, speed: 1.4 + Math.random() * (0.4 + w * 0.12), hitFlash: 0, cooldown: 0 });
+      }
     }
 
-    window.startWithWeapon = function(type) {
-      if (isGameOver) { location.reload(); return; }
-      currentWeapon = WEAPONS[type];
-      ammo = currentWeapon.maxAmmo;
-      gunMat.color.setHex(currentWeapon.color);
-      barrel.scale.z = currentWeapon.barrelLen / 0.45;
-      updateHUD();
-
-      isPlaying = true;
-      document.getElementById('overlay').style.display = 'none';
-      if (document.body.requestPointerLock) {
-        try { document.body.requestPointerLock(); } catch (e) {}
-      }
-    };
-
-    const keys = {};
-    document.addEventListener('keydown', (e) => {
-      keys[e.code] = true;
-      if (e.code === 'KeyR' && !isReloading && ammo < currentWeapon.maxAmmo && isPlaying) reload();
-    });
-    document.addEventListener('keyup', (e) => { keys[e.code] = false; });
-
-    document.addEventListener('pointerlockchange', () => {
-      isLocked = document.pointerLockElement === document.body;
-      if (!isLocked && isPlaying && !isGameOver) {
-        isPlaying = false;
-        document.getElementById('overlay').style.display = 'flex';
-      }
-    });
-
-    let lastX = null, lastY = null;
-    document.addEventListener('mousemove', (e) => {
-      if (!isPlaying || isGameOver) return;
-      if (isLocked) { camera.rotation.y -= e.movementX * 0.0022; camera.rotation.x -= e.movementY * 0.0022; }
-      else {
-        if (lastX !== null) { camera.rotation.y -= (e.clientX - lastX) * 0.004; camera.rotation.x -= (e.clientY - lastY) * 0.004; }
-        lastX = e.clientX; lastY = e.clientY;
-      }
-      camera.rotation.x = Math.max(-1.4, Math.min(1.4, camera.rotation.x));
-    });
-
-    const raycaster = new THREE.Raycaster();
     function updateHUD() {
       document.getElementById('health-display').innerText = `LIV: ${Math.max(0, health)}`;
-      document.getElementById('ammo-display').innerText = isReloading ? 'RELOADER...' : `${currentWeapon.name.toUpperCase()}: ${ammo} / ${currentWeapon.maxAmmo}`;
+      document.getElementById('ammo-display').innerText = isReloading ? 'RELOADER...' : `${weapon.name.toUpperCase()}: ${ammo} / ${weapon.maxAmmo}`;
       document.getElementById('score-display').innerText = `DRAB: ${kills}`;
       document.getElementById('reload-hint').style.display = ammo === 0 && !isReloading ? 'block' : 'none';
     }
 
-    function reload() {
-      isReloading = true; updateHUD(); gunGroup.rotation.z = -0.8;
-      setTimeout(() => { ammo = currentWeapon.maxAmmo; isReloading = false; gunGroup.rotation.z = 0; updateHUD(); }, currentWeapon.reloadTime);
-    }
-
-    document.addEventListener('mousedown', (e) => {
-      if (!isPlaying || e.button !== 0 || isReloading || isGameOver) return;
-      if (!isLocked && document.body.requestPointerLock) { try { document.body.requestPointerLock(); } catch (err) {} }
-      if (ammo <= 0) { document.getElementById('reload-hint').style.display = 'block'; return; }
-
-      ammo--;
-      gunRecoil = currentWeapon.recoil;
-      muzzleFlash.intensity = 15;
-      setTimeout(() => { muzzleFlash.intensity = 0; }, 60);
+    window.startWithWeapon = function(type) {
+      if (isGameOver) { location.reload(); return; }
+      weapon = WEAPONS[type];
+      ammo = weapon.maxAmmo;
       updateHUD();
+      isPlaying = true;
+      document.getElementById('overlay').style.display = 'none';
+      if (canvas.requestPointerLock) { try { canvas.requestPointerLock(); } catch (e) {} }
+    };
 
-      raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
-      const hits = raycaster.intersectObjects(zombieTargets);
-      if (hits.length > 0) {
-        const hit = hits[0].object, z = hit.userData.parentGroup;
-        z.userData.hp -= hit.userData.type === 'head' ? currentWeapon.headDmg : currentWeapon.bodyDmg;
-        const hm = document.getElementById('hitmarker'); hm.style.opacity = '1';
-        setTimeout(() => { hm.style.opacity = '0'; }, 120);
-        if (z.userData.hp <= 0) {
-          kills++; updateHUD(); scene.remove(z);
-          zombies.splice(zombies.indexOf(z), 1);
-          z.children.forEach((c) => zombieTargets.splice(zombieTargets.indexOf(c), 1));
-          if (zombies.length === 0) { wave++; setTimeout(() => startWave(wave), 1500); }
-        }
+    const keys = {};
+    window.addEventListener('keydown', (e) => {
+      keys[e.code] = true;
+      if (e.code === 'KeyR' && isPlaying && !isReloading && ammo < weapon.maxAmmo) reload();
+      if (e.code === 'Space' && isPlaying) shoot();
+    });
+    window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+
+    let lastMouseX = null;
+    window.addEventListener('mousemove', (e) => {
+      if (!isPlaying || isGameOver) return;
+      if (document.pointerLockElement === canvas) {
+        player.dir += e.movementX * 0.0025;
+      } else {
+        if (lastMouseX !== null) player.dir += (e.clientX - lastMouseX) * 0.005;
+        lastMouseX = e.clientX;
       }
     });
 
-    const clock = new THREE.Clock();
-    startWave(wave); updateHUD();
+    window.addEventListener('mousedown', (e) => {
+      if (!isPlaying || e.button !== 0 || isGameOver) return;
+      if (document.pointerLockElement !== canvas && canvas.requestPointerLock) {
+        try { canvas.requestPointerLock(); } catch (err) {}
+      }
+      shoot();
+    });
 
-    function animate() {
-      requestAnimationFrame(animate);
-      const dt = Math.min(clock.getDelta(), 0.1);
-      if (isPlaying && !isGameOver) {
-        const speed = 6.5;
-        const fwd = new THREE.Vector3(0, 0, -1).applyAxisAngle(new THREE.Vector3(0, 1, 0), camera.rotation.y);
-        const rgt = new THREE.Vector3(1, 0, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), camera.rotation.y);
-        if (keys['KeyW']) camera.position.addScaledVector(fwd, speed * dt);
-        if (keys['KeyS']) camera.position.addScaledVector(fwd, -speed * dt);
-        if (keys['KeyA']) camera.position.addScaledVector(rgt, -speed * dt);
-        if (keys['KeyD']) camera.position.addScaledVector(rgt, speed * dt);
-        if (gunRecoil > 0) { gunRecoil = Math.max(0, gunRecoil - dt * 1.5); gunGroup.rotation.x = gunRecoil; }
-        for (const z of zombies) {
-          const toP = new THREE.Vector3(camera.position.x - z.position.x, 0, camera.position.z - z.position.z);
-          const dist = toP.length(); toP.normalize(); z.lookAt(camera.position.x, 0, camera.position.z);
-          if (dist > 1.3) z.position.addScaledVector(toP, z.userData.speed * dt);
-          else {
-            z.userData.attackCooldown -= dt;
-            if (z.userData.attackCooldown <= 0) {
-              health -= 20; z.userData.attackCooldown = 1.0; updateHUD();
-              if (health <= 0) {
-                isGameOver = true; isPlaying = false;
-                if (document.exitPointerLock) document.exitPointerLock();
-                document.getElementById('overlay-title').innerText = 'DU DØDE';
-                document.getElementById('overlay-desc').innerText = `Bølge ${wave} | Drab: ${kills}`;
-                document.getElementById('weapon-menu').innerHTML = '<button class="play-btn" onclick="location.reload()">PRØV IGEN</button>';
-                document.getElementById('overlay').style.display = 'flex';
-              }
-            }
+    function reload() {
+      isReloading = true;
+      updateHUD();
+      setTimeout(() => {
+        ammo = weapon.maxAmmo;
+        isReloading = false;
+        updateHUD();
+      }, weapon.reloadTime);
+    }
+
+    function shoot() {
+      if (isReloading || isGameOver) return;
+      if (ammo <= 0) { document.getElementById('reload-hint').style.display = 'block'; return; }
+
+      ammo--;
+      recoilOffset = weapon.recoil;
+      muzzleTimer = 0.06;
+      updateHUD();
+
+      // Find nærmeste zombie i sigtekornet
+      let bestZombie = null;
+      let bestDist = 999;
+
+      for (const z of zombies) {
+        const dx = z.x - player.x;
+        const dy = z.y - player.y;
+        const dist = Math.hypot(dx, dy);
+        let angle = Math.atan2(dy, dx) - player.dir;
+        while (angle > Math.PI) angle -= Math.PI * 2;
+        while (angle < -Math.PI) angle += Math.PI * 2;
+
+        // Rammer hvis vinklen er inden for zombiens bredde
+        const hitWidth = 0.35 / dist;
+        if (Math.abs(angle) < Math.max(0.06, hitWidth) && dist < bestDist) {
+          bestDist = dist;
+          bestZombie = z;
+        }
+      }
+
+      if (bestZombie) {
+        bestZombie.hp -= weapon.dmg;
+        bestZombie.hitFlash = 0.12;
+        // Skub zombien lidt tilbage
+        bestZombie.x += Math.cos(player.dir) * 0.35;
+        bestZombie.y += Math.sin(player.dir) * 0.35;
+
+        const hm = document.getElementById('hitmarker');
+        hm.style.opacity = '1';
+        setTimeout(() => { hm.style.opacity = '0'; }, 120);
+
+        if (bestZombie.hp <= 0) {
+          kills++;
+          zombies.splice(zombies.indexOf(bestZombie), 1);
+          updateHUD();
+          if (zombies.length === 0) {
+            wave++;
+            setTimeout(() => spawnWave(wave), 1200);
           }
         }
       }
-      renderer.render(scene, camera);
     }
-    animate();
-  </script>
+
+    function canMove(nx, ny) {
+      return MAP[Math.floor(ny)] && MAP[Math.floor(ny)][Math.floor(nx)] === 0;
+    }
+
+    function render3D() {
+      const w = canvas.width, h = canvas.height;
+      // Himmel (mørk nat) & Gulv
+      ctx.fillStyle = '#07090d';
+      ctx.fillRect(0, 0, w, h / 2);
+      ctx.fillStyle = '#121412';
+      ctx.fillRect(0, h / 2, w, h / 2);
+
+      const fov = Math.PI / 3;
+      const numRays = Math.floor(w / 3);
+      const zBuffer = new Array(numRays);
+
+      // Raycasting af 3D-vægge + lommelygte-effekt
+      for (let i = 0; i < numRays; i++) {
+        const rayAngle = (player.dir - fov / 2) + (i / numRays) * fov;
+        const sin = Math.sin(rayAngle), cos = Math.cos(rayAngle);
+        let dist = 0, hit = false;
+
+        while (!hit && dist < 16) {
+          dist += 0.05;
+          const rx = Math.floor(player.x + cos * dist);
+          const ry = Math.floor(player.y + sin * dist);
+          if (MAP[ry] && MAP[ry][rx] === 1) hit = true;
+        }
+
+        const correctedDist = dist * Math.cos(rayAngle - player.dir);
+        zBuffer[i] = correctedDist;
+
+        if (hit) {
+          const wallHeight = h / correctedDist;
+          const centerFactor = 1 - Math.abs((i / numRays) - 0.5) * 1.3;
+          const flashBoost = muzzleTimer > 0 ? 70 : 0;
+          const light = Math.max(8, Math.min(140, (160 / (correctedDist * 0.7)) * Math.max(0.25, centerFactor) + flashBoost));
+          ctx.fillStyle = `rgb(${light * 0.8}, ${light * 0.85}, ${light})`;
+          ctx.fillRect(i * 3, (h - wallHeight) / 2, 4, wallHeight);
+        }
+      }
+
+      // Sorter zombier bagfra og frem, og tegn dem i 3D
+      zombies.sort((a, b) => Math.hypot(b.x - player.x, b.y - player.y) - Math.hypot(a.x - player.x, a.y - player.y));
+
+      for (const z of zombies) {
+        const dx = z.x - player.x, dy = z.y - player.y;
+        const dist = Math.hypot(dx, dy);
+        let angle = Math.atan2(dy, dx) - player.dir;
+        while (angle > Math.PI) angle -= Math.PI * 2;
+        while (angle < -Math.PI) angle += Math.PI * 2;
+
+        if (Math.abs(angle) < fov * 0.75 && dist > 0.4) {
+          const screenX = (0.5 + angle / fov) * w;
+          const rayIdx = Math.floor(screenX / 3);
+          if (rayIdx >= 0 && rayIdx < numRays && zBuffer[rayIdx] < dist) continue; // Bag en væg
+
+          const spriteH = (h / dist) * 0.85;
+          const spriteW = spriteH * 0.45;
+          const topY = (h - spriteH) / 2 + spriteH * 0.1;
+
+          // Krop
+          ctx.fillStyle = z.hitFlash > 0 ? '#ffffff' : '#2e5233';
+          ctx.fillRect(screenX - spriteW / 2, topY + spriteH * 0.25, spriteW, spriteH * 0.75);
+          // Hoved
+          ctx.fillStyle = z.hitFlash > 0 ? '#ffffff' : '#587d54';
+          ctx.fillRect(screenX - spriteW * 0.32, topY, spriteW * 0.64, spriteH * 0.25);
+          // Lysende røde øjne
+          ctx.fillStyle = '#ff2222';
+          ctx.fillRect(screenX - spriteW * 0.18, topY + spriteH * 0.08, spriteW * 0.1, spriteW * 0.1);
+          ctx.fillRect(screenX + spriteW * 0.08, topY + spriteH * 0.08, spriteW * 0.1, spriteW * 0.1);
+        }
+      }
+
+      // Tegn pistolen i hånden
+      const gunX = w * 0.62;
+      const gunY = h - 150 + recoilOffset + (isReloading ? 90 : 0);
+      if (muzzleTimer > 0) {
+        ctx.fillStyle = 'rgba(255, 190, 50, 0.85)';
+        ctx.beginPath();
+        ctx.arc(gunX + 20, gunY - 30, 55, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = weapon.barrel;
+      ctx.fillRect(gunX, gunY - 40, 36, 90);
+      ctx.fillStyle = weapon.color;
+      ctx.fillRect(gunX - 6, gunY + 20, 48, 150);
+
+      // Rødt skærmblink ved skade
+      if (damageFlash > 0) {
+        ctx.fillStyle = `rgba(200, 0, 0, ${damageFlash})`;
+        ctx.fillRect(0, 0, w, h);
+      }
+    }
+
+    spawnWave(wave);
+    updateHUD();
+
+    let lastTime = performance.now();
+    function loop(now) {
+      requestAnimationFrame(loop);
+      const dt = Math.min((now - lastTime) / 1000, 0.1);
+      lastTime = now;
+
+      if (isPlaying && !isGameOver) {
+        const moveSpeed = 4.2 * dt;
+        const rotSpeed = 2.4 * dt;
+        if (keys['ArrowLeft']) player.dir -= rotSpeed;
+if (keys['ArrowRight']) player.dir += rotSpeed;
+let mx = 0, my = 0;
+if (keys['KeyW']) { mx += Math.cos(player.dir) * moveSpeed; my += Math.sin(player.dir) * moveSpeed; }
+if (keys['KeyS']) { mx -= Math.cos(player.dir) * moveSpeed; my -= Math.sin(player.dir) * moveSpeed; }
+if (keys['KeyA']) { mx += Math.sin(player.dir) * moveSpeed; my -= Math.cos(player.dir) * moveSpeed; }
+if (keys['KeyD']) { mx -= Math.sin(player.dir) * moveSpeed; my += Math.cos(player.dir) * moveSpeed; }
+if (canMove(player.x + mx, player.y)) player.x += mx;
+if (canMove(player.x, player.y + my)) player.y += my;
+if (recoilOffset > 0) recoilOffset = Math.max(0, recoilOffset - dt * 180);
+if (muzzleTimer > 0) muzzleTimer -= dt;
+if (damageFlash > 0) damageFlash = Math.max(0, damageFlash - dt * 1.5);
+for (const z of zombies) {
+if (z.hitFlash > 0) z.hitFlash -= dt;
+const dx = player.x - z.x, dy = player.y - z.y;
+const dist = Math.hypot(dx, dy);
+if (dist > 0.85) {
+const vx = (dx / dist) * z.speed * dt;
+const vy = (dy / dist) * z.speed * dt;
+if (canMove(z.x + vx, z.y)) z.x += vx;
+if (canMove(z.x, z.y + vy)) z.y += vy;
+} else {
+z.cooldown -= dt;
+if (z.cooldown <= 0) {
+health -= 20;
+z.cooldown = 1.0;
+damageFlash = 0.45;
+updateHUD();
+if (health <= 0) {
+isGameOver = true;
+isPlaying = false;
+if (document.exitPointerLock) document.exitPointerLock();
+document.getElementById('overlay-title').innerText = 'DU DØDE';
+document.getElementById('overlay-desc').innerText = Du nåede til bølge ${wave} og fik ${kills} drab.;
+document.getElementById('weapon-menu').innerHTML = 'PRØV IGEN';
+document.getElementById('overlay').style.display = 'flex';
+}
+}
+}
+}
+}
+render3D();
+}
+requestAnimationFrame(loop);
+ </script>
 </body>
 </html>
