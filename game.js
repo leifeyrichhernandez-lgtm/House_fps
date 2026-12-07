@@ -318,7 +318,6 @@ function loop(now) {
         }
     }
 
-    // Hop & Tyngdekraft
     if (!isGrounded) {
         jumpY += jumpVel * dt;
         jumpVel -= 18.0 * dt;
@@ -361,7 +360,6 @@ function loop(now) {
         if (canMoveTo(px, pz + stepZ)) pz += stepZ;
     }
 
-    // Skift mellem normalt sigtekorn og sniper-scope
     const scopedIn = (isAiming && weapon === 'sniper' && reloadTimer <= 0 && !menuOpen);
     sniperScopeEl.style.display = scopedIn ? 'block' : 'none';
     crosshairEl.style.display = scopedIn ? 'none' : 'block';
@@ -392,19 +390,22 @@ function loop(now) {
     const swing = isMoving ? Math.sin(walkCycle) * (isSprinting ? 0.34 : 0.24) : 0;
     const dyn = buildDynamicMesh(px, pz, yaw, character, equipped, swing, roomData.doors, roomData.items, dt, jumpY);
     buildFirstPersonHands(dyn.vertices, dyn.colors, px, cam.py, pz, yaw, pitch, character, walkCycle, isMoving, equipped, weapon, isAiming, muzzleFlash, reloadTimer, isSprinting);
+
     updateCombat(dyn.vertices, dyn.colors, px, cam.py, pz, roomData.colliders, roomData.doors, canMoveTo, (dmg) => {
-const mult = equipped.vest ? 0.5 : 1.0;
-updateHP(hp - dmg * mult);
-}, (totalKills) => {
-killCountEl.textContent = totalKills;
-}, dt);
-gl.bindBuffer(gl.ARRAY_BUFFER, dynPosBuf);
-gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(dyn.vertices), gl.DYNAMIC_DRAW);
-gl.vertexAttribPointer(aPosLoc, 3, gl.FLOAT, false, 0, 0);
-gl.bindBuffer(gl.ARRAY_BUFFER, dynColBuf);
-gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(dyn.colors), gl.DYNAMIC_DRAW);
-gl.vertexAttribPointer(aColLoc, 3, gl.FLOAT, false, 0, 0);
-gl.drawArrays(gl.TRIANGLES, 0, dyn.vertices.length / 3);
-requestAnimationFrame(loop);
+        const mult = equipped.vest ? 0.5 : 1.0;
+        updateHP(hp - dmg * mult);
+    }, (totalKills) => {
+        killCountEl.textContent = totalKills;
+    }, dt);
+
+    gl.bindBuffer(gl.ARRAY_BUFFER, dynPosBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(dyn.vertices), gl.DYNAMIC_DRAW);
+    gl.vertexAttribPointer(aPosLoc, 3, gl.FLOAT, false, 0, 0);
+    gl.bindBuffer(gl.ARRAY_BUFFER, dynColBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(dyn.colors), gl.DYNAMIC_DRAW);
+    gl.vertexAttribPointer(aColLoc, 3, gl.FLOAT, false, 0, 0);
+    gl.drawArrays(gl.TRIANGLES, 0, dyn.vertices.length / 3);
+
+    requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
