@@ -8,6 +8,7 @@ let isReloading = false;
 let wave = 1;
 let kills = 0;
 let isGameOver = false;
+let isPlaying = false;
 let isLocked = false;
 
 // --- SCENE, KAMERA & RENDERER ---
@@ -21,14 +22,13 @@ camera.rotation.order = 'YXZ';
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.shadowMap.enabled = true;
 document.body.appendChild(renderer.domElement);
 
-// --- LYS (Svagt månelys + Lommelygte + Mundingsglimt) ---
-const ambientLight = new THREE.AmbientLight(0x1a2233, 0.6);
+// --- LYS ---
+const ambientLight = new THREE.AmbientLight(0x1a2233, 0.7);
 scene.add(ambientLight);
 
-const flashlight = new THREE.SpotLight(0xfffaed, 25, 35, Math.PI / 5, 0.4, 1);
+const flashlight = new THREE.SpotLight(0xfffaed, 28, 35, Math.PI / 5, 0.4, 1);
 flashlight.position.set(0.2, -0.1, 0);
 flashlight.target.position.set(0, 0, -10);
 camera.add(flashlight);
@@ -40,14 +40,13 @@ camera.add(muzzleFlash);
 
 scene.add(camera);
 
-// --- BANE (Gulv og Søjler) ---
+// --- BANE ---
 const floorGeo = new THREE.PlaneGeometry(100, 100);
 const floorMat = new THREE.MeshStandardMaterial({ color: 0x1a1c1a, roughness: 0.9 });
 const floor = new THREE.Mesh(floorGeo, floorMat);
 floor.rotation.x = -Math.PI / 2;
 scene.add(floor);
 
-const obstacles = [];
 const pillarGeo = new THREE.BoxGeometry(1.5, 5, 1.5);
 const pillarMat = new THREE.MeshStandardMaterial({ color: 0x2b2d30, roughness: 0.8 });
 
@@ -55,13 +54,12 @@ for (let i = 0; i < 24; i++) {
   const pillar = new THREE.Mesh(pillarGeo, pillarMat);
   let x = (Math.random() - 0.5) * 70;
   let z = (Math.random() - 0.5) * 70;
-  if (Math.hypot(x, z) < 8) x += 12; // Hold midten fri ved start
+  if (Math.hypot(x, z) < 8) x += 12;
   pillar.position.set(x, 2.5, z);
   scene.add(pillar);
-  obstacles.push(pillar);
 }
 
-// --- 3D REVOLVER MODEL ---
+// --- 3D REVOLVER ---
 const gunGroup = new THREE.Group();
 const metalMat = new THREE.MeshStandardMaterial({ color: 0x333333, metalness: 0.8, roughness: 0.3 });
 const gripMat = new THREE.MeshStandardMaterial({ color: 0x4a2e1b, roughness: 0.8 });
@@ -85,24 +83,21 @@ let gunRecoil = 0;
 
 // --- ZOMBIER ---
 const zombies = [];
-const zombieTargets = []; // Alle hitboxes til raycasting
+const zombieTargets = [];
 
 function spawnZombie() {
   const group = new THREE.Group();
 
-  // Krop
   const bodyMat = new THREE.MeshStandardMaterial({ color: 0x2e4a32 });
   const body = new THREE.Mesh(new THREE.BoxGeometry(0.7, 1.3, 0.4), bodyMat);
   body.position.y = 0.65;
   body.userData = { type: 'body', parentGroup: group };
 
-  // Hoved (Headshot hitbox)
   const headMat = new THREE.MeshStandardMaterial({ color: 0x5c7a58 });
   const head = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.42, 0.42), headMat);
   head.position.y = 1.55;
   head.userData = { type: 'head', parentGroup: group };
 
-  // Øjne der lyser svagt i mørket
   const eyeMat = new THREE.MeshBasicMaterial({ color: 0xff2222 });
   const eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.05), eyeMat);
   eyeL.position.set(-0.1, 1.58, 0.21);
@@ -111,9 +106,8 @@ function spawnZombie() {
 
   group.add(body, head, eyeL, eyeR);
 
-  // Spawn i en cirkel omkring spilleren i mørket
   const angle = Math.random() * Math.PI * 2;
-  const dist = 22 + Math.random() * 15;
+  const dist = 20 + Math.random() * 14;
   group.position.set(
     camera.position.x + Math.cos(angle) * dist,
     0,
@@ -139,11 +133,11 @@ function startWave(waveNum) {
   }
 }
 
-// --- STYRING & POINTER LOCK ---
+// --- STYRING ---
 const keys = {};
 document.addEventListener('keydown', (e) => {
   keys[e.code] = true;
-  if (e.code === 'KeyR' && !isReloading && ammo < maxAmmo && isLocked) reload();
+  if (e.code === 'KeyR' && !isReloading && ammo < maxAmmo && isPlaying) reload();
 });
 document.addEventListener('keyup', (e) => (keys[e.code] = false));
 
@@ -151,19 +145,53 @@ const overlay = document.getElementById('overlay');
 const startBtn = document.getElementById('start-btn');
 
 startBtn.addEventListener('click', () => {
-  if (isGameOver) location.reload();
-  document.body.requestPointerLock();
+  if (isGameOver) {
+    location.reload();
+    return;
+  }
+  isPlaying = true;
+  overlay.style.display = 'none';
+
+  // Forsøg at låse musen (hvis browseren tillader det)
+  if (document.body.requestPointerLock) {
+    try {
+      document.body.requestPointerLock();
+    } catch (err) {
+      console.warn('Pointer lock ikke tilgængelig, bruger fallback.');
+    }
+  }
 });
 
 document.addEventListener('pointerlockchange', () => {
   isLocked = document.pointerLockElement === document.body;
-  overlay.style.display = isLocked ? 'none' : 'flex';
+  // Hvis brugeren trykker ESC for at låse musen op midt i spillet, vis pausemenuen
+  if (!isLocked && isPlaying && !isGameOver) {
+    isPlaying = false;
+    document.getElementById('overlay-title').innerText = 'PAUSE';
+    startBtn.innerText = 'FORTSÆT SPIL';
+    overlay.style.display = 'flex';
+  }
 });
 
+// Musestyring (virker både med Pointer Lock og som backup ved træk/bevægelse)
+let lastMouseX = null;
+let lastMouseY = null;
+
 document.addEventListener('mousemove', (e) => {
-  if (!isLocked) return;
-  camera.rotation.y -= e.movementX * 0.0022;
-  camera.rotation.x -= e.movementY * 0.0022;
+  if (!isPlaying) return;
+
+  if (isLocked) {
+    camera.rotation.y -= e.movementX * 0.0022;
+    camera.rotation.x -= e.movementY * 0.0022;
+  } else {
+    if (lastMouseX !== null && lastMouseY !== null) {
+      camera.rotation.y -= (e.clientX - lastMouseX) * 0.004;
+      camera.rotation.x -= (e.clientY - lastMouseY) * 0.004;
+    }
+    lastMouseX = e.clientX;
+    lastMouseY = e.clientY;
+  }
+
   camera.rotation.x = Math.max(-Math.PI / 2.2, Math.min(Math.PI / 2.2, camera.rotation.x));
 });
 
@@ -180,7 +208,7 @@ function updateHUD() {
 function reload() {
   isReloading = true;
   updateHUD();
-  gunGroup.rotation.z = -0.8; // Vip våbnet til siden
+  gunGroup.rotation.z = -0.8;
   setTimeout(() => {
     ammo = maxAmmo;
     isReloading = false;
@@ -196,7 +224,13 @@ function showHitmarker() {
 }
 
 document.addEventListener('mousedown', (e) => {
-  if (!isLocked || e.button !== 0 || isReloading || isGameOver) return;
+  if (!isPlaying || e.button !== 0 || isReloading || isGameOver) return;
+
+  // Hvis musen ikke er låst endnu, prøv igen ved første skud
+  if (!isLocked && document.body.requestPointerLock) {
+    try { document.body.requestPointerLock(); } catch (_) {}
+  }
+
   if (ammo <= 0) {
     document.getElementById('reload-hint').style.display = 'block';
     return;
@@ -208,7 +242,6 @@ document.addEventListener('mousedown', (e) => {
   setTimeout(() => (muzzleFlash.intensity = 0), 60);
   updateHUD();
 
-  // Skyd stråle fra midten af skærmen
   raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
   const hits = raycaster.intersectObjects(zombieTargets);
 
@@ -220,7 +253,6 @@ document.addEventListener('mousedown', (e) => {
     zombie.userData.hp -= damage;
     showHitmarker();
 
-    // Skub zombien lidt baglæns ved træf
     const pushDir = new THREE.Vector3().subVectors(zombie.position, camera.position).normalize();
     zombie.position.addScaledVector(pushDir, 0.5);
 
@@ -231,7 +263,6 @@ document.addEventListener('mousedown', (e) => {
       const idx = zombies.indexOf(zombie);
       if (idx > -1) zombies.splice(idx, 1);
 
-      // Fjern hitboxes
       zombie.children.forEach((child) => {
         const tIdx = zombieTargets.indexOf(child);
         if (tIdx > -1) zombieTargets.splice(tIdx, 1);
@@ -254,29 +285,25 @@ function animate() {
   requestAnimationFrame(animate);
   const dt = Math.min(clock.getDelta(), 0.1);
 
-  if (isLocked && !isGameOver) {
-    // Spiller bevægelse (WASD)
+  if (isPlaying && !isGameOver) {
     const speed = 6.5;
     const forward = new THREE.Vector3(0, 0, -1).applyAxisAngle(new THREE.Vector3(0, 1, 0), camera.rotation.y);
     const right = new THREE.Vector3(1, 0, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), camera.rotation.y);
 
-    if (keys['KeyW']) camera.position.addScaledVector(forward, speed * dt);
-    if (keys['KeyS']) camera.position.addScaledVector(forward, -speed * dt);
-    if (keys['KeyA']) camera.position.addScaledVector(right, -speed * dt);
-    if (keys['KeyD']) camera.position.addScaledVector(right, speed * dt);
+    if (keys['KeyW'] || keys['ArrowUp']) camera.position.addScaledVector(forward, speed * dt);
+    if (keys['KeyS'] || keys['ArrowDown']) camera.position.addScaledVector(forward, -speed * dt);
+    if (keys['KeyA'] || keys['ArrowLeft']) camera.position.addScaledVector(right, -speed * dt);
+    if (keys['KeyD'] || keys['ArrowRight']) camera.position.addScaledVector(right, speed * dt);
 
-    // Hold spiller inden for banen
     camera.position.x = Math.max(-45, Math.min(45, camera.position.x));
     camera.position.z = Math.max(-45, Math.min(45, camera.position.z));
 
-    // Rekyl animation tilbage til normal
     if (gunRecoil > 0) {
       gunRecoil = Math.max(0, gunRecoil - dt * 1.5);
       gunGroup.rotation.x = gunRecoil;
       gunGroup.position.z = -0.5 + gunRecoil * 0.2;
     }
 
-    // Opdater zombier
     for (const z of zombies) {
       const toPlayer = new THREE.Vector3(
         camera.position.x - z.position.x,
@@ -291,25 +318,4 @@ function animate() {
       if (dist > 1.3) {
         z.position.addScaledVector(toPlayer, z.userData.speed * dt);
       } else {
-        // Zombie angriber
         z.userData.attackCooldown -= dt;
-        if (z.userData.attackCooldown <= 0) {
-          health -= 20;
-          z.userData.attackCooldown = 1.0;
-          updateHUD();
-
-          if (health <= 0) {
-            isGameOver = true;
-            document.exitPointerLock();
-            document.getElementById('overlay-title').innerText = 'DU DØDE';
-            document.getElementById('overlay-desc').innerText = `Du nåede til bølge ${wave} og fik ${kills} drab.`;
-            startBtn.innerText = 'PRØV IGEN';
-            overlay.style.display = 'flex';
-          }
-        }
-      }
-    }
-  }
-
-  renderer.render(scene, camera);
-}
