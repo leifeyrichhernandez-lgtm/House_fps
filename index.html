@@ -79,23 +79,56 @@
     let isPlaying = false, isGameOver = false, recoilOffset = 0, muzzleTimer = 0, damageFlash = 0;
 
     // 16x16 3D-bane (1 = mørk mur, 0 = fri bane)
-    const MAP = [,
- ,
- ,
- ,
- ,
- ,
- ,
- ,
- ,
- ,
- ,
- ,
- ,
- ,
- ,
-      [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]
+       // 16x16 3D-bane (# = mørk væg/søjle, . = fri gulvplads)
+    const MAP_STR = [
+      "################",
+      "#..............#",
+      "#..##......##..#",
+      "#..##......##..#",
+      "#..............#",
+      "#......##......#",
+      "#..............#",
+      "#..##......##..#",
+      "#..##......##..#",
+      "#..............#",
+      "#......##......#",
+      "#..............#",
+      "#..##......##..#",
+      "#..##......##..#",
+      "#..............#",
+      "################"
     ];
+    const MAP = MAP_STR.map(row => row.split('').map(ch => ch === '#' ? 1 : 0));
+
+    const player = { x: 8.0, y: 8.0, dir: 0 };
+    let zombies = [];
+
+    function spawnWave(w) {
+      document.getElementById('wave-display').innerText = 'BØLGE: ' + w;
+      zombies = [];
+      const count = 4 + w * 2;
+      for (let i = 0; i < count; i++) {
+        let zx = 2.5, zy = 2.5;
+        for (let tries = 0; tries < 50; tries++) {
+          const tx = 1.5 + Math.random() * 13;
+          const ty = 1.5 + Math.random() * 13;
+          if (MAP[Math.floor(ty)][Math.floor(tx)] === 0 && Math.hypot(tx - player.x, ty - player.y) > 4.5) {
+            zx = tx;
+            zy = ty;
+            break;
+          }
+        }
+        zombies.push({
+          x: zx,
+          y: zy,
+          hp: 100,
+          speed: 1.5 + Math.random() * (0.4 + w * 0.15),
+          hitFlash: 0,
+          cooldown: 0
+        });
+      }
+    }
+
 
     const player = { x: 8.0, y: 8.0, dir: 0 };
     let zombies = [];
