@@ -3,136 +3,195 @@
 <head>
     <meta charset="UTF-8">
     <title>Zombie FPS</title>
+    <link rel="icon" href="data:,">
     <style>
-        body { margin: 0; overflow: hidden; }
+        body { margin: 0; overflow: hidden; background: #000; }
+        canvas { display: block; width: 100vw; height: 100vh; }
     </style>
 </head>
 <body>
-    <script type="importmap">
-        {
-            "imports": {
-                "three": "https://jsdelivr.net",
-                "three/addons/": "https://jsdelivr.net"
-            }
+<canvas id="game"></canvas>
+<script>
+const canvas = document.getElementById('game');
+const gl = canvas.getContext('webgl');
+
+// 1. Grafik-motor (Shaders)
+const vsSource = `
+    attribute vec3 aPos;
+    attribute vec3 aColor;
+    uniform mat4 uMatrix;
+    varying vec3 vColor;
+    void main() {
+        gl_Position = uMatrix * vec4(aPos, 1.0);
+        vColor = aColor;
+    }
+`;
+const fsSource = `
+    precision mediump float;
+    varying vec3 vColor;
+    void main() {
+        gl_FragColor = vec4(vColor, 1.0);
+    }
+`;
+
+function createShader(type, source) {
+    const s = gl.createShader(type);
+    gl.shaderSource(s, source);
+    gl.compileShader(s);
+    return s;
+}
+
+const program = gl.createProgram();
+gl.attachShader(program, createShader(gl.VERTEX_SHADER, vsSource));
+gl.attachShader(program, createShader(gl.FRAGMENT_SHADER, fsSource));
+gl.linkProgram(program);
+gl.useProgram(program);
+
+// 2. Byg det tomme rum (Gulv, loft og 4 vægge med forskellige gråtoner så man ser dybden)
+const S = 10; // Halv bredde (20x20 meter rum)
+const H = 5;  // Loftshøjde
+const vertices = [];
+const colors = [];
+
+function addQuad(p1, p2, p3, p4, r, g, b) {
+    const pts = [p1, p2, p3, p1, p3, p4];
+    for (let p of pts) {
+        vertices.push(p[0], p[1], p[2]);
+        colors.push(r, g, b);
+    }
+}
+
+// Gulv (mørkegrå)
+addQuad([-S,0,-S], [S,0,-S], [S,0,S], [-S,0,S], 0.35, 0.35, 0.35);
+// Loft (lysegrå)
+addQuad([-S,H,S], [S,H,S], [S,H,-S], [-S,H,-S], 0.85, 0.85, 0.85);
+// Nord-væg
+addQuad([-S,0,-S], [-S,H,-S], [S,H,-S], [S,0,-S], 0.65, 0.65, 0.65);
+// Syd-væg
+addQuad([S,0,S], [S,H,S], [-S,H,S], [-S,0,S], 0.65, 0.65, 0.65);
+// Øst-væg
+addQuad([S,0,-S], [S,H,-S], [S,H,S], [S,0,S], 0.55, 0.55, 0.55);
+// Vest-væg
+addQuad([-S,0,S], [-S,H,S], [-S,H,-S], [-S,0,-S], 0.55, 0.55, 0.55);
+
+function bindBuffer(data, attrName) {
+    const buf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.STATIC_DRAW);
+    const loc = gl.getAttribLocation(program, attrName);
+    gl.enableVertexAttribArray(loc);
+    gl.vertexAttribPointer(loc, 3, gl.FLOAT, false, 0, 0);
+}
+
+bindBuffer(vertices, 'aPos');
+bindBuffer(colors, 'aColor');
+
+// 3. Spillerens position og styring
+let px = 0, py = 1.7, pz = 0;
+let yaw = 0, pitch = 0;
+const keys = {};
+
+window.addEventListener('keydown', e => keys[e.code] = true);
+window.addEventListener('keyup', e => keys[e.code] = false);
+
+// Klik for at låse musen (ingen menu)
+canvas.addEventListener('click', () => {
+    if (document.pointerLockElement !== canvas) canvas.requestPointerLock();
+});
+
+let dragging = false;
+window.addEventListener('mousedown', () => dragging = true);
+window.addEventListener('mouseup', () => dragging = false);
+window.addEventListener('mousemove', e => {
+    if (document.pointerLockElement === canvas || dragging) {
+        yaw -= e.movementX * 0.003;
+        pitch -= e.movementY * 0.003;
+        pitch = Math.max(-1.5, Math.min(1.5, pitch));
+    }
+});
+
+// 4. 3D Kamera-matematik
+function getMatrix(aspect) {
+    const fov = 1.1;
+    const f = 1.0 / Math.tan(fov / 2);
+    const near = 0.1, far = 100.0;
+    const nf = 1 / (near - far);
+
+    const proj = [
+        f / aspect, 0, 0, 0,
+        0, f, 0, 0,
+        0, 0, (far + near) * nf, -1,
+        0, 0, 2 * far * near * nf, 0
+    ];
+
+    const cy = Math.cos(-yaw), sy = Math.sin(-yaw);
+    const cp = Math.cos(-pitch), sp = Math.sin(-pitch);
+
+    // Rotation + Translation
+    const view = [
+        cy, sy * sp, sy * cp, 0,
+        0, cp, -sp, 0,
+        -sy, cy * sp, cy * cp, 0,
+        0, 0, 0, 1
+    ];
+
+    // Flyt verden modsat spillerens position
+    view[12] = -(view[0] * px + view[4] * py + view[8] * pz);
+    view[13] = -(view[1] * px + view[5] * py + view[9] * pz);
+    view[14] = -(view[2] * px + view[6] * py + view[10] * pz);
+
+    // Gang proj * view
+    const out = new Float32Array(16);
+    for (let i = 0; i < 4; i++) {
+        for (let j = 0; j < 4; j++) {
+            out[j * 4 + i] =
+                proj[0 * 4 + i] * view[j * 4 + 0] +
+                proj[1 * 4 + i] * view[j * 4 + 1] +
+                proj[2 * 4 + i] * view[j * 4 + 2] +
+                proj[3 * 4 + i] * view[j * 4 + 3];
         }
-    </script>
+    }
+    return out;
+}
 
-    <script type="module">
-        import * as THREE from 'three';
-        import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
+// 5. Spil-loop
+const uMatrix = gl.getUniformLocation(program, 'uMatrix');
+gl.enable(gl.DEPTH_TEST);
+let lastTime = performance.now();
 
-        // 1. Opsætning af scene, kamera og grafikmotor
-        const scene = new THREE.Scene();
-        const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
-        camera.position.y = 1.7;
-        camera.rotation.order = 'YXZ';
+function loop(now) {
+    const dt = (now - lastTime) / 1000;
+    lastTime = now;
 
-        const renderer = new THREE.WebGLRenderer({ antialias: true });
-        renderer.setSize(window.innerWidth, window.innerHeight);
-        document.body.appendChild(renderer.domElement);
+    if (canvas.width !== window.innerWidth || canvas.height !== window.innerHeight) {
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+        gl.viewport(0, 0, canvas.width, canvas.height);
+    }
 
-        // 2. Lys i rummet
-        const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
-        scene.add(ambientLight);
-        const pointLight = new THREE.PointLight(0xffffff, 1, 50);
-        pointLight.position.set(0, 4, 0);
-        scene.add(pointLight);
+    const speed = 6.0 * dt;
+    const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
+    const rx = Math.cos(yaw), rz = -Math.sin(yaw);
 
-        // 3. Byg rummet (Gulv, loft og 4 vægge)
-        const roomSize = 20;
-        const wallHeight = 5;
+    if (keys['KeyW'] || keys['ArrowUp']) { px += fx * speed; pz += fz * speed; }
+    if (keys['KeyS'] || keys['ArrowDown']) { px -= fx * speed; pz -= fz * speed; }
+    if (keys['KeyD'] || keys['ArrowRight']) { px += rx * speed; pz += rz * speed; }
+    if (keys['KeyA'] || keys['ArrowLeft']) { px -= rx * speed; pz -= rz * speed; }
 
-        const floorGeo = new THREE.PlaneGeometry(roomSize, roomSize);
-        const floor = new THREE.Mesh(floorGeo, new THREE.MeshStandardMaterial({ color: 0x555555 }));
-        floor.rotation.x = -Math.PI / 2;
-        scene.add(floor);
+    // Hold spilleren inden for væggene
+    const limit = S - 0.5;
+    px = Math.max(-limit, Math.min(limit, px));
+    pz = Math.max(-limit, Math.min(limit, pz));
 
-        const ceiling = new THREE.Mesh(floorGeo, new THREE.MeshStandardMaterial({ color: 0xdddddd }));
-        ceiling.rotation.x = Math.PI / 2;
-        ceiling.position.y = wallHeight;
-        scene.add(ceiling);
+    gl.clearColor(0, 0, 0, 1);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
 
-        const wallMat = new THREE.MeshStandardMaterial({ color: 0xcccccc });
-        const wallGeo = new THREE.PlaneGeometry(roomSize, wallHeight);
+    gl.uniformMatrix4fv(uMatrix, false, getMatrix(canvas.width / canvas.height));
+    gl.drawArrays(gl.TRIANGLES, 0, vertices.length / 3);
 
-        const wallNorth = new THREE.Mesh(wallGeo, wallMat);
-        wallNorth.position.set(0, wallHeight / 2, -roomSize / 2);
-        scene.add(wallNorth);
-
-        const wallSouth = new THREE.Mesh(wallGeo, wallMat);
-        wallSouth.position.set(0, wallHeight / 2, roomSize / 2);
-        wallSouth.rotation.y = Math.PI;
-        scene.add(wallSouth);
-
-        const wallEast = new THREE.Mesh(wallGeo, wallMat);
-        wallEast.position.set(roomSize / 2, wallHeight / 2, 0);
-        wallEast.rotation.y = -Math.PI / 2;
-        scene.add(wallEast);
-
-        const wallWest = new THREE.Mesh(wallGeo, wallMat);
-        wallWest.position.set(-roomSize / 2, wallHeight / 2, 0);
-        wallWest.rotation.y = Math.PI / 2;
-        scene.add(wallWest);
-
-        // 4. Styring uden startmenu
-        const controls = new PointerLockControls(camera, document.body);
-        
-        document.body.addEventListener('click', () => {
-            if (!controls.isLocked) controls.lock();
-        });
-
-        let isDragging = false;
-        document.addEventListener('mousedown', () => isDragging = true);
-        document.addEventListener('mouseup', () => isDragging = false);
-        document.addEventListener('mousemove', (e) => {
-            if (!controls.isLocked && isDragging) {
-                camera.rotation.y -= e.movementX * 0.003;
-                camera.rotation.x -= e.movementY * 0.003;
-                camera.rotation.x = Math.max(-Math.PI / 2, Math.min(Math.PI / 2, camera.rotation.x));
-            }
-        });
-
-        const keys = { w: false, a: false, s: false, d: false };
-        document.addEventListener('keydown', (e) => {
-            if (e.code === 'KeyW' || e.code === 'ArrowUp') keys.w = true;
-            if (e.code === 'KeyS' || e.code === 'ArrowDown') keys.s = true;
-            if (e.code === 'KeyA' || e.code === 'ArrowLeft') keys.a = true;
-            if (e.code === 'KeyD' || e.code === 'ArrowRight') keys.d = true;
-        });
-        document.addEventListener('keyup', (e) => {
-            if (e.code === 'KeyW' || e.code === 'ArrowUp') keys.w = false;
-            if (e.code === 'KeyS' || e.code === 'ArrowDown') keys.s = false;
-            if (e.code === 'KeyA' || e.code === 'ArrowLeft') keys.a = false;
-            if (e.code === 'KeyD' || e.code === 'ArrowRight') keys.d = false;
-        });
-
-        // 5. Spil-loop
-        const clock = new THREE.Clock();
-        const speed = 5.0;
-        const boundary = (roomSize / 2) - 0.5;
-
-        function animate() {
-            requestAnimationFrame(animate);
-            const delta = clock.getDelta();
-
-            if (keys.w) controls.moveForward(speed * delta);
-            if (keys.s) controls.moveForward(-speed * delta);
-            if (keys.d) controls.moveRight(speed * delta);
-            if (keys.a) controls.moveRight(-speed * delta);
-
-            camera.position.x = Math.max(-boundary, Math.min(boundary, camera.position.x));
-            camera.position.z = Math.max(-boundary, Math.min(boundary, camera.position.z));
-
-            renderer.render(scene, camera);
-        }
-
-        window.addEventListener('resize', () => {
-            camera.aspect = window.innerWidth / window.innerHeight;
-            camera.updateProjectionMatrix();
-            renderer.setSize(window.innerWidth, window.innerHeight);
-        });
-
-        animate();
-    </script>
+    requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
 </body>
 </html>
