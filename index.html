@@ -7,9 +7,24 @@
     <style>
         body { margin: 0; overflow: hidden; background: #000; }
         canvas { display: block; width: 100vw; height: 100vh; }
+        /* Minecraft-agtigt sigtekorn i midten */
+        #crosshair {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: rgba(255, 255, 255, 0.85);
+            font-size: 28px;
+            font-family: monospace;
+            font-weight: bold;
+            pointer-events: none;
+            user-select: none;
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.8);
+        }
     </style>
 </head>
 <body>
+<div id="crosshair">+</div>
 <canvas id="game"></canvas>
 <script>
 const canvas = document.getElementById('game');
@@ -47,9 +62,9 @@ gl.attachShader(program, createShader(gl.FRAGMENT_SHADER, fsSource));
 gl.linkProgram(program);
 gl.useProgram(program);
 
-// 2. Byg det tomme rum (Gulv, loft og 4 vægge med forskellige gråtoner så man ser dybden)
-const S = 10; // Halv bredde (20x20 meter rum)
-const H = 5;  // Loftshøjde
+// 2. Byg rummet (4 gange så stort areal: 40x40 meter i stedet for 20x20)
+const S = 20; // Halv bredde (20 meter hver vej = 40x40 meter)
+const H = 6;  // Loftshøjde
 const vertices = [];
 const colors = [];
 
@@ -94,7 +109,6 @@ const keys = {};
 window.addEventListener('keydown', e => keys[e.code] = true);
 window.addEventListener('keyup', e => keys[e.code] = false);
 
-// Klik for at låse musen (ingen menu)
 canvas.addEventListener('click', () => {
     if (document.pointerLockElement !== canvas) canvas.requestPointerLock();
 });
@@ -114,7 +128,7 @@ window.addEventListener('mousemove', e => {
 function getMatrix(aspect) {
     const fov = 1.1;
     const f = 1.0 / Math.tan(fov / 2);
-    const near = 0.1, far = 100.0;
+    const near = 0.1, far = 150.0;
     const nf = 1 / (near - far);
 
     const proj = [
@@ -127,7 +141,6 @@ function getMatrix(aspect) {
     const cy = Math.cos(-yaw), sy = Math.sin(-yaw);
     const cp = Math.cos(-pitch), sp = Math.sin(-pitch);
 
-    // Rotation + Translation
     const view = [
         cy, sy * sp, sy * cp, 0,
         0, cp, -sp, 0,
@@ -135,12 +148,10 @@ function getMatrix(aspect) {
         0, 0, 0, 1
     ];
 
-    // Flyt verden modsat spillerens position
     view[12] = -(view[0] * px + view[4] * py + view[8] * pz);
     view[13] = -(view[1] * px + view[5] * py + view[9] * pz);
     view[14] = -(view[2] * px + view[6] * py + view[10] * pz);
 
-    // Gang proj * view
     const out = new Float32Array(16);
     for (let i = 0; i < 4; i++) {
         for (let j = 0; j < 4; j++) {
@@ -169,14 +180,18 @@ function loop(now) {
         gl.viewport(0, 0, canvas.width, canvas.height);
     }
 
-    const speed = 6.0 * dt;
-    const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
-    const rx = Math.cos(yaw), rz = -Math.sin(yaw);
+    const speed = 7.0 * dt;
+    
+    // Præcise retninger: Fremad (W) og Højre (D) i forhold til hvor kameraet peger
+    const forwardX = -Math.sin(yaw);
+    const forwardZ = -Math.cos(yaw);
+    const rightX = Math.cos(yaw);
+    const rightZ = -Math.sin(yaw);
 
-    if (keys['KeyW'] || keys['ArrowUp']) { px += fx * speed; pz += fz * speed; }
-    if (keys['KeyS'] || keys['ArrowDown']) { px -= fx * speed; pz -= fz * speed; }
-    if (keys['KeyD'] || keys['ArrowRight']) { px += rx * speed; pz += rz * speed; }
-    if (keys['KeyA'] || keys['ArrowLeft']) { px -= rx * speed; pz -= rz * speed; }
+    if (keys['KeyW']) { px += forwardX * speed; pz += forwardZ * speed; } // Fremad
+    if (keys['KeyS']) { px -= forwardX * speed; pz -= forwardZ * speed; } // Bagud
+    if (keys['KeyD']) { px += rightX * speed;   pz += rightZ * speed; }   // Højre
+    if (keys['KeyA']) { px -= rightX * speed;   pz -= rightZ * speed; }   // Venstre
 
     // Hold spilleren inden for væggene
     const limit = S - 0.5;
