@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 
-// --- SPIL TILSTAND ---
 let health = 100;
 let ammo = 6;
 const maxAmmo = 6;
@@ -8,9 +7,9 @@ let isReloading = false;
 let wave = 1;
 let kills = 0;
 let isGameOver = false;
+let isPlaying = false;
 let isLocked = false;
 
-// --- SCENE, KAMERA & RENDERER ---
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x050608);
 scene.fog = new THREE.FogExp2(0x050608, 0.065);
@@ -21,14 +20,11 @@ camera.rotation.order = 'YXZ';
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.shadowMap.enabled = true;
 document.body.appendChild(renderer.domElement);
 
-// --- LYS ---
-const ambientLight = new THREE.AmbientLight(0x1a2233, 0.6);
-scene.add(ambientLight);
+scene.add(new THREE.AmbientLight(0x1a2233, 0.7));
 
-const flashlight = new THREE.SpotLight(0xfffaed, 25, 35, Math.PI / 5, 0.4, 1);
+const flashlight = new THREE.SpotLight(0xfffaed, 28, 35, Math.PI / 5, 0.4, 1);
 flashlight.position.set(0.2, -0.1, 0);
 flashlight.target.position.set(0, 0, -10);
 camera.add(flashlight);
@@ -37,19 +33,17 @@ camera.add(flashlight.target);
 const muzzleFlash = new THREE.PointLight(0xffaa33, 0, 12);
 muzzleFlash.position.set(0.3, -0.2, -1.2);
 camera.add(muzzleFlash);
-
 scene.add(camera);
 
-// --- BANE ---
-const floorGeo = new THREE.PlaneGeometry(100, 100);
-const floorMat = new THREE.MeshStandardMaterial({ color: 0x1a1c1a, roughness: 0.9 });
-const floor = new THREE.Mesh(floorGeo, floorMat);
+const floor = new THREE.Mesh(
+  new THREE.PlaneGeometry(100, 100),
+  new THREE.MeshStandardMaterial({ color: 0x1a1c1a, roughness: 0.9 })
+);
 floor.rotation.x = -Math.PI / 2;
 scene.add(floor);
 
 const pillarGeo = new THREE.BoxGeometry(1.5, 5, 1.5);
 const pillarMat = new THREE.MeshStandardMaterial({ color: 0x2b2d30, roughness: 0.8 });
-
 for (let i = 0; i < 24; i++) {
   const pillar = new THREE.Mesh(pillarGeo, pillarMat);
   let x = (Math.random() - 0.5) * 70;
@@ -59,18 +53,15 @@ for (let i = 0; i < 24; i++) {
   scene.add(pillar);
 }
 
-// --- 3D REVOLVER ---
 const gunGroup = new THREE.Group();
 const metalMat = new THREE.MeshStandardMaterial({ color: 0x333333, metalness: 0.8, roughness: 0.3 });
 const gripMat = new THREE.MeshStandardMaterial({ color: 0x4a2e1b, roughness: 0.8 });
 
 const barrel = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.08, 0.45), metalMat);
 barrel.position.set(0, 0.04, -0.2);
-
 const cylinder = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.14, 12), metalMat);
 cylinder.rotation.x = Math.PI / 2;
 cylinder.position.set(0, 0.02, -0.02);
-
 const grip = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.2, 0.09), gripMat);
 grip.position.set(0, -0.09, 0.06);
 grip.rotation.x = 0.25;
@@ -78,23 +69,18 @@ grip.rotation.x = 0.25;
 gunGroup.add(barrel, cylinder, grip);
 gunGroup.position.set(0.32, -0.28, -0.5);
 camera.add(gunGroup);
-
 let gunRecoil = 0;
 
-// --- ZOMBIER ---
 const zombies = [];
 const zombieTargets = [];
 
 function spawnZombie() {
   const group = new THREE.Group();
-
-  const bodyMat = new THREE.MeshStandardMaterial({ color: 0x2e4a32 });
-  const body = new THREE.Mesh(new THREE.BoxGeometry(0.7, 1.3, 0.4), bodyMat);
+  const body = new THREE.Mesh(new THREE.BoxGeometry(0.7, 1.3, 0.4), new THREE.MeshStandardMaterial({ color: 0x2e4a32 }));
   body.position.y = 0.65;
   body.userData = { type: 'body', parentGroup: group };
 
-  const headMat = new THREE.MeshStandardMaterial({ color: 0x5c7a58 });
-  const head = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.42, 0.42), headMat);
+  const head = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.42, 0.42), new THREE.MeshStandardMaterial({ color: 0x5c7a58 }));
   head.position.y = 1.55;
   head.userData = { type: 'head', parentGroup: group };
 
@@ -105,20 +91,10 @@ function spawnZombie() {
   eyeR.position.x = 0.1;
 
   group.add(body, head, eyeL, eyeR);
-
   const angle = Math.random() * Math.PI * 2;
-  const dist = 22 + Math.random() * 15;
-  group.position.set(
-    camera.position.x + Math.cos(angle) * dist,
-    0,
-    camera.position.z + Math.sin(angle) * dist
-  );
-
-  group.userData = {
-    hp: 100,
-    speed: 2.2 + Math.random() * (0.4 + wave * 0.15),
-    attackCooldown: 0
-  };
+  const dist = 20 + Math.random() * 14;
+  group.position.set(camera.position.x + Math.cos(angle) * dist, 0, camera.position.z + Math.sin(angle) * dist);
+  group.userData = { hp: 100, speed: 2.2 + Math.random() * (0.4 + wave * 0.15), attackCooldown: 0 };
 
   scene.add(group);
   zombies.push(group);
@@ -127,46 +103,54 @@ function spawnZombie() {
 
 function startWave(waveNum) {
   document.getElementById('wave-display').innerText = `BØLGE: ${waveNum}`;
-  const count = 4 + waveNum * 2;
-  for (let i = 0; i < count; i++) {
-    spawnZombie();
-  }
+  for (let i = 0; i < 4 + waveNum * 2; i++) spawnZombie();
 }
-
-// --- STYRING & POINTER LOCK ---
 const keys = {};
 document.addEventListener('keydown', (e) => {
   keys[e.code] = true;
-  if (e.code === 'KeyR' && !isReloading && ammo < maxAmmo && isLocked) reload();
+  if (e.code === 'KeyR' && !isReloading && ammo < maxAmmo && isPlaying) reload();
 });
-document.addEventListener('keyup', (e) => {
-  keys[e.code] = false;
-});
+document.addEventListener('keyup', (e) => { keys[e.code] = false; });
 
 const overlay = document.getElementById('overlay');
 const startBtn = document.getElementById('start-btn');
 
 startBtn.addEventListener('click', () => {
-  if (isGameOver) {
-    location.reload();
-    return;
-  }
-  document.body.requestPointerLock();
+  if (isGameOver) { location.reload(); return; }
+  isPlaying = true;
+  overlay.style.display = 'none';
+  try {
+    const p = document.body.requestPointerLock();
+    if (p && p.catch) p.catch(() => {});
+  } catch (err) {}
 });
 
 document.addEventListener('pointerlockchange', () => {
   isLocked = document.pointerLockElement === document.body;
-  overlay.style.display = isLocked ? 'none' : 'flex';
+  if (!isLocked && isPlaying && !isGameOver) {
+    isPlaying = false;
+    overlay.style.display = 'flex';
+  }
 });
 
+let lastMouseX = null;
+let lastMouseY = null;
 document.addEventListener('mousemove', (e) => {
-  if (!isLocked) return;
-  camera.rotation.y -= e.movementX * 0.0022;
-  camera.rotation.x -= e.movementY * 0.0022;
+  if (!isPlaying || isGameOver) return;
+  if (isLocked) {
+    camera.rotation.y -= e.movementX * 0.0022;
+    camera.rotation.x -= e.movementY * 0.0022;
+  } else {
+    if (lastMouseX !== null) {
+      camera.rotation.y -= (e.clientX - lastMouseX) * 0.004;
+      camera.rotation.x -= (e.clientY - lastMouseY) * 0.004;
+    }
+    lastMouseX = e.clientX;
+    lastMouseY = e.clientY;
+  }
   camera.rotation.x = Math.max(-Math.PI / 2.2, Math.min(Math.PI / 2.2, camera.rotation.x));
 });
 
-// --- SKYD & RELOAD ---
 const raycaster = new THREE.Raycaster();
 
 function updateHUD() {
@@ -188,16 +172,11 @@ function reload() {
   }, 1100);
 }
 
-function showHitmarker() {
-  const hm = document.getElementById('hitmarker');
-  hm.style.opacity = '1';
-  setTimeout(() => {
-    hm.style.opacity = '0';
-  }, 120);
-}
-
 document.addEventListener('mousedown', (e) => {
-  if (!isLocked || e.button !== 0 || isReloading || isGameOver) return;
+  if (!isPlaying || e.button !== 0 || isReloading || isGameOver) return;
+  if (!isLocked && document.body.requestPointerLock) {
+    try { document.body.requestPointerLock(); } catch (err) {}
+  }
   if (ammo <= 0) {
     document.getElementById('reload-hint').style.display = 'block';
     return;
@@ -206,21 +185,19 @@ document.addEventListener('mousedown', (e) => {
   ammo--;
   gunRecoil = 0.25;
   muzzleFlash.intensity = 15;
-  setTimeout(() => {
-    muzzleFlash.intensity = 0;
-  }, 60);
+  setTimeout(() => { muzzleFlash.intensity = 0; }, 60);
   updateHUD();
 
   raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
   const hits = raycaster.intersectObjects(zombieTargets);
-
   if (hits.length > 0) {
     const hitObj = hits[0].object;
     const zombie = hitObj.userData.parentGroup;
-    const damage = hitObj.userData.type === 'head' ? 100 : 50;
+    zombie.userData.hp -= hitObj.userData.type === 'head' ? 100 : 50;
 
-    zombie.userData.hp -= damage;
-    showHitmarker();
+    const hm = document.getElementById('hitmarker');
+    hm.style.opacity = '1';
+    setTimeout(() => { hm.style.opacity = '0'; }, 120);
 
     const pushDir = new THREE.Vector3().subVectors(zombie.position, camera.position).normalize();
     zombie.position.addScaledVector(pushDir, 0.5);
@@ -231,12 +208,10 @@ document.addEventListener('mousedown', (e) => {
       scene.remove(zombie);
       const idx = zombies.indexOf(zombie);
       if (idx > -1) zombies.splice(idx, 1);
-
       zombie.children.forEach((child) => {
         const tIdx = zombieTargets.indexOf(child);
         if (tIdx > -1) zombieTargets.splice(tIdx, 1);
       });
-
       if (zombies.length === 0) {
         wave++;
         setTimeout(() => startWave(wave), 1500);
@@ -245,7 +220,6 @@ document.addEventListener('mousedown', (e) => {
   }
 });
 
-// --- GAME LOOP ---
 const clock = new THREE.Clock();
 startWave(wave);
 updateHUD();
@@ -254,15 +228,15 @@ function animate() {
   requestAnimationFrame(animate);
   const dt = Math.min(clock.getDelta(), 0.1);
 
-  if (isLocked && !isGameOver) {
+  if (isPlaying && !isGameOver) {
     const speed = 6.5;
     const forward = new THREE.Vector3(0, 0, -1).applyAxisAngle(new THREE.Vector3(0, 1, 0), camera.rotation.y);
     const right = new THREE.Vector3(1, 0, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), camera.rotation.y);
 
-    if (keys['KeyW']) camera.position.addScaledVector(forward, speed * dt);
-    if (keys['KeyS']) camera.position.addScaledVector(forward, -speed * dt);
-    if (keys['KeyA']) camera.position.addScaledVector(right, -speed * dt);
-    if (keys['KeyD']) camera.position.addScaledVector(right, speed * dt);
+    if (keys['KeyW'] || keys['ArrowUp']) camera.position.addScaledVector(forward, speed * dt);
+    if (keys['KeyS'] || keys['ArrowDown']) camera.position.addScaledVector(forward, -speed * dt);
+    if (keys['KeyA'] || keys['ArrowLeft']) camera.position.addScaledVector(right, -speed * dt);
+    if (keys['KeyD'] || keys['ArrowRight']) camera.position.addScaledVector(right, speed * dt);
 
     camera.position.x = Math.max(-45, Math.min(45, camera.position.x));
     camera.position.z = Math.max(-45, Math.min(45, camera.position.z));
@@ -274,14 +248,9 @@ function animate() {
     }
 
     for (const z of zombies) {
-      const toPlayer = new THREE.Vector3(
-        camera.position.x - z.position.x,
-        0,
-        camera.position.z - z.position.z
-      );
+      const toPlayer = new THREE.Vector3(camera.position.x - z.position.x, 0, camera.position.z - z.position.z);
       const dist = toPlayer.length();
       toPlayer.normalize();
-
       z.lookAt(camera.position.x, 0, camera.position.z);
 
       if (dist > 1.3) {
@@ -292,10 +261,10 @@ function animate() {
           health -= 20;
           z.userData.attackCooldown = 1.0;
           updateHUD();
-
           if (health <= 0) {
             isGameOver = true;
-            document.exitPointerLock();
+            isPlaying = false;
+            if (document.exitPointerLock) document.exitPointerLock();
             document.getElementById('overlay-title').innerText = 'DU DØDE';
             document.getElementById('overlay-desc').innerText = `Du nåede til bølge ${wave} og fik ${kills} drab.`;
             startBtn.innerText = 'PRØV IGEN';
@@ -305,7 +274,6 @@ function animate() {
       }
     }
   }
-
   renderer.render(scene, camera);
 }
 
@@ -314,3 +282,5 @@ window.addEventListener('resize', () => {
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
 });
+
+animate();
