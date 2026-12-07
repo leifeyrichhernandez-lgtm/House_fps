@@ -5,7 +5,7 @@
     <title>Zombie FPS - Soveværelse</title>
     <link rel="icon" href="data:,">
     <style>
-        body { margin: 0; overflow: hidden; background: #000; }
+        body { margin: 0; overflow: hidden; background: #000; font-family: sans-serif; }
         canvas { display: block; width: 100vw; height: 100vh; outline: none; }
         #crosshair {
             position: fixed;
@@ -20,17 +20,35 @@
             user-select: none;
             text-shadow: 1px 1px 2px #000;
         }
+        /* Lille besked når man står ved klædeskabet */
+        #prompt {
+            position: fixed;
+            bottom: 18%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0, 0, 0, 0.75);
+            color: #fff;
+            padding: 10px 20px;
+            border-radius: 8px;
+            font-size: 16px;
+            pointer-events: none;
+            display: none;
+            border: 1px solid rgba(255,255,255,0.25);
+        }
     </style>
 </head>
 <body>
 <div id="crosshair">+</div>
+<div id="prompt">Tryk <b>E</b> for at skifte karakter (Nu: <span id="charName">Mand</span>)</div>
 <canvas id="game" tabindex="0"></canvas>
 
 <script type="module">
-import { buildRoom, addBox } from './room.js';
+import { buildRoom } from './room.js';
 
 const canvas = document.getElementById('game');
 const gl = canvas.getContext('webgl');
+const promptEl = document.getElementById('prompt');
+const charNameEl = document.getElementById('charName');
 canvas.focus();
 
 // 1. Shaders
@@ -65,7 +83,7 @@ gl.attachShader(program, createShader(gl.FRAGMENT_SHADER, fsSource));
 gl.linkProgram(program);
 gl.useProgram(program);
 
-// 2. Indlæs det detaljerede rum fra room.js
+// 2. Indlæs rummet og kollisionsboksene fra room.js
 const roomData = buildRoom();
 
 function createBuffer(data, usage = gl.STATIC_DRAW) {
@@ -85,21 +103,40 @@ const aColLoc = gl.getAttribLocation(program, 'aColor');
 gl.enableVertexAttribArray(aPosLoc);
 gl.enableVertexAttribArray(aColLoc);
 
-// 3. Spillerens position & styring (100% i forhold til spillerens synsretning)
-let px = 0, py = 1.75, pz = 6;
-let yaw = 0;   // 0 = kigger mod nord (-Z)
-let pitch = 0; // Op/ned
+// 3. Spillerens tilstand, styring og karakterskift
+let px = 0, pz = 6;
+let character = 'mand'; // 'mand' eller 'kvinde'
+let yaw = 0;
+let pitch = 0;
 let walkCycle = 0;
 const keys = {};
 
+// Tjek om spilleren er tæt på klædeskabet (x: 17.3, z: -5)
+function isNearWardrobe() {
+    return px > 13.0 && pz > -10.5 && pz < 0.5;
+}
+
 window.addEventListener('keydown', e => {
-    keys[e.code] = true;
-    keys[e.key.toLowerCase()] = true;
+    const code = e.code;
+    const key = e.key.toLowerCase();
+
+    // Skift karakter med E ved klædeskabet (kun én gang pr. tryk)
+    if ((code === 'KeyE' || key === 'e') && !keys[code]) {
+        if (isNearWardrobe()) {
+            character = (character === 'mand') ? 'kvinde' : 'mand';
+            charNameEl.textContent = (character === 'mand') ? 'Mand' : 'Kvinde';
+        }
+    }
+
+    keys[code] = true;
+    keys[key] = true;
 });
+
 window.addEventListener('keyup', e => {
     keys[e.code] = false;
     keys[e.key.toLowerCase()] = false;
 });
+
 window.addEventListener('blur', () => {
     for (let k in keys) keys[k] = false;
 });
@@ -116,13 +153,28 @@ window.addEventListener('mousedown', () => dragging = true);
 window.addEventListener('mouseup', () => dragging = false);
 window.addEventListener('mousemove', e => {
     if (document.pointerLockElement === canvas || dragging) {
-        yaw += e.movementX * 0.003;   // Positiv = drej til højre
-        pitch -= e.movementY * 0.003; // Positiv = kig op, negativ = kig ned
+        yaw += e.movementX * 0.003;
+        pitch += e.movementY * 0.003; // Inverteret Y-akse (træk ned = kig op, skub op = kig ned)
         pitch = Math.max(-1.55, Math.min(1.55, pitch));
     }
 });
 
-// 4. Byg spillerens krop, ben og sko (som drejer med spilleren)
+// 4. Kollisionstjek mod vægge og møbler
+function canMoveTo(nx, nz) {
+    const r = 0.55; // Spillerens bredde-radius
+    const limit = 19.35;
+    if (nx < -limit || nx > limit || nz < -limit || nz > limit) return false;
+
+    for (const box of roomData.colliders) {
+        if (nx + r > box.minX && nx - r < box.maxX &&
+            nz + r > box.minZ && nz - r < box.maxZ) {
+            return false;
+        }
+    }
+    return true;
+}
+
+// 5. Tegn enten Mand eller Kvinde, når du kigger ned
 function updatePlayerBody(isMoving, dt) {
     if (isMoving) walkCycle += dt * 10;
     else walkCycle = 0;
@@ -131,17 +183,11 @@ function updatePlayerBody(isMoving, dt) {
     const bv = [];
     const bc = [];
 
-    // Lokal funktion der roterer spillerens kropsdele efter spillerens yaw (synsretning)
     const cosY = Math.cos(yaw);
     const sinY = Math.sin(yaw);
 
     function addBodyPart(lx1, y1, lz1, lx2, y2, lz2, r, g, b) {
-        // Vi flytter kroppen en smule bagud (z + 0.18), så kameraet ikke sidder inde i maven
         const offZ = 0.18;
-        const pts = [
-            [lx1, y1, lz1 + offZ], [lx2, y2, lz2 + offZ]
-        ];
-        // Da addBox er akse-orienteret, roterer vi hjørnerne manuelt omkring spilleren (px, pz)
         const corners = [
             [lx1, y1, lz1 + offZ], [lx2, y1, lz1 + offZ], [lx2, y1, lz2 + offZ], [lx1, y1, lz2 + offZ],
             [lx1, y2, lz1 + offZ], [lx2, y2, lz1 + offZ], [lx2, y2, lz2 + offZ], [lx1, y2, lz2 + offZ]
@@ -152,12 +198,12 @@ function updatePlayerBody(isMoving, dt) {
         ]);
 
         const faces = [
-            [4,5,6,7, 1.0],  // Top
-            [0,1,2,3, 0.55], // Bund
-            [3,2,6,7, 0.88], // Front
-            [1,0,4,5, 0.88], // Bag
-            [2,1,5,6, 0.75], // Højre
-            [0,3,7,4, 0.75]  // Venstre
+            [4,5,6,7, 1.0],
+            [0,1,2,3, 0.55],
+            [3,2,6,7, 0.88],
+            [1,0,4,5, 0.88],
+            [2,1,5,6, 0.75],
+            [0,3,7,4, 0.75]
         ];
 
         for (let [a, bIdx, cIdx, d, shade] of faces) {
@@ -169,18 +215,28 @@ function updatePlayerBody(isMoving, dt) {
         }
     }
 
-    // Overkrop / Trøje (mørkegrøn)
-    addBodyPart(-0.22, 0.85, -0.14, 0.22, 1.42, 0.14, 0.18, 0.35, 0.22);
-    // Bælte
-    addBodyPart(-0.23, 0.80, -0.15, 0.23, 0.86, 0.15, 0.15, 0.10, 0.08);
-
-    // Venstre ben (jeans) + sko (svinger frem/tilbage når man går)
-    addBodyPart(-0.20, 0.12, -0.11 + swing, -0.03, 0.80, 0.11 + swing, 0.16, 0.24, 0.42);
-    addBodyPart(-0.21, 0.0,  -0.22 + swing, -0.02, 0.12, 0.12 + swing, 0.22, 0.22, 0.22);
-
-    // Højre ben (jeans) + sko (svinger modsat)
-    addBodyPart(0.03, 0.12, -0.11 - swing, 0.20, 0.80, 0.11 - swing, 0.16, 0.24, 0.42);
-    addBodyPart(0.02, 0.0,  -0.22 - swing, 0.21, 0.12, 0.12 - swing, 0.22, 0.22, 0.22);
+    if (character === 'mand') {
+        // MAND: Bredere overkrop i skovgrøn trøje, læderbælte, mørkeblå jeans og sorte støvler
+        addBodyPart(-0.23, 0.85, -0.14, 0.23, 1.44, 0.14, 0.16, 0.34, 0.20); // Trøje
+        addBodyPart(-0.24, 0.80, -0.15, 0.24, 0.86, 0.15, 0.15, 0.10, 0.08); // Bælte
+        // Venstre ben & støvle
+        addBodyPart(-0.21, 0.12, -0.11 + swing, -0.03, 0.80, 0.11 + swing, 0.15, 0.23, 0.42);
+        addBodyPart(-0.22, 0.0,  -0.23 + swing, -0.02, 0.12, 0.12 + swing, 0.18, 0.18, 0.18);
+        // Højre ben & støvle
+        addBodyPart(0.03, 0.12, -0.11 - swing, 0.21, 0.80, 0.11 - swing, 0.15, 0.23, 0.42);
+        addBodyPart(0.02, 0.0,  -0.23 - swing, 0.22, 0.12, 0.12 - swing, 0.18, 0.18, 0.18);
+    } else {
+        // KVINDE: Smalere talje i bordeaux top, rød nederdel, ben og hvide sneakers
+        addBodyPart(-0.18, 0.88, -0.12, 0.18, 1.38, 0.12, 0.65, 0.15, 0.28); // Top
+        // Nederdel (svajer let med skridtene)
+        addBodyPart(-0.21, 0.56, -0.15 + swing * 0.3, 0.21, 0.88, 0.15 + swing * 0.3, 0.82, 0.22, 0.35);
+        // Venstre ben & hvid sneaker
+        addBodyPart(-0.16, 0.10, -0.09 + swing, -0.03, 0.56, 0.09 + swing, 0.88, 0.72, 0.60);
+        addBodyPart(-0.17, 0.0,  -0.20 + swing, -0.02, 0.10, 0.10 + swing, 0.95, 0.95, 0.95);
+        // Højre ben & hvid sneaker
+        addBodyPart(0.03, 0.10, -0.09 - swing, 0.16, 0.56, 0.09 - swing, 0.88, 0.72, 0.60);
+        addBodyPart(0.02, 0.0,  -0.20 - swing, 0.17, 0.10, 0.10 - swing, 0.95, 0.95, 0.95);
+    }
 
     gl.bindBuffer(gl.ARRAY_BUFFER, bodyPosBuf);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(bv), gl.DYNAMIC_DRAW);
@@ -190,8 +246,9 @@ function updatePlayerBody(isMoving, dt) {
     return bv.length / 3;
 }
 
-// 5. Kamera-matrix (synkroniseret 100% med yaw og pitch)
+// 6. Kamera-matrix
 function getMatrix(aspect) {
+    const py = (character === 'mand') ? 1.78 : 1.66; // Kvinden er lidt lavere end manden
     const fov = 1.15;
     const f = 1.0 / Math.tan(fov / 2);
     const near = 0.08, far = 150.0;
@@ -207,10 +264,9 @@ function getMatrix(aspect) {
     const cy = Math.cos(yaw), sy = Math.sin(yaw);
     const cp = Math.cos(pitch), sp = Math.sin(pitch);
 
-    // Kameraets lokale akser i verden
-    const rx = cy,       ry = 0,  rz = sy;        // Højre
-    const ux = sy * sp,  uy = cp, uz = -cy * sp;  // Op
-    const fx = sy * cp,  fy = -sp, fz = -cy * cp; // Frem (kameraet kigger langs -Z i view-space)
+    const rx = cy,       ry = 0,  rz = sy;
+    const ux = sy * sp,  uy = cp, uz = -cy * sp;
+    const fx = sy * cp,  fy = -sp, fz = -cy * cp;
 
     const view = [
         rx, ux, -fx, 0,
@@ -235,7 +291,7 @@ function getMatrix(aspect) {
     return out;
 }
 
-// 6. Spil-loop
+// 7. Spil-loop
 const uMatrix = gl.getUniformLocation(program, 'uMatrix');
 gl.enable(gl.DEPTH_TEST);
 let lastTime = performance.now();
@@ -247,50 +303,46 @@ function loop(now) {
     if (canvas.width !== window.innerWidth || canvas.height !== window.innerHeight) {
         canvas.width = window.innerWidth;
         canvas.height = window.innerHeight;
-        gl.viewport(0, 0, canvas.width, canvas.height);
-    }
-
-    const speed = 8.0 * dt;
-
-    // Retninger beregnet direkte ud fra spillerens nuværende synsvinkel (yaw)
-    const forwardX = Math.sin(yaw);
-    const forwardZ = -Math.cos(yaw);
-    const rightX   = Math.cos(yaw);
-    const rightZ   = Math.sin(yaw);
-
-    let isMoving = false;
-    if (keys['KeyW'] || keys['w']) { px += forwardX * speed; pz += forwardZ * speed; isMoving = true; }
-    if (keys['KeyS'] || keys['s']) { px -= forwardX * speed; pz -= forwardZ * speed; isMoving = true; }
-    if (keys['KeyD'] || keys['d']) { px += rightX * speed;   pz += rightZ * speed;   isMoving = true; }
-    if (keys['KeyA'] || keys['a']) { px -= rightX * speed;   pz -= rightZ * speed;   isMoving = true; }
-
-    // Hold spilleren inden for væggene
-    const limit = 19.3;
-    px = Math.max(-limit, Math.min(limit, px));
-    pz = Math.max(-limit, Math.min(limit, pz));
-
-    gl.clearColor(0, 0, 0, 1);
-    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    gl.uniformMatrix4fv(uMatrix, false, getMatrix(canvas.width / canvas.height));
-
-    // Tegn rummet
-    gl.bindBuffer(gl.ARRAY_BUFFER, roomPosBuf);
-    gl.vertexAttribPointer(aPosLoc, 3, gl.FLOAT, false, 0, 0);
-    gl.bindBuffer(gl.ARRAY_BUFFER, roomColBuf);
-    gl.vertexAttribPointer(aColLoc, 3, gl.FLOAT, false, 0, 0);
-    gl.drawArrays(gl.TRIANGLES, 0, roomData.vertices.length / 3);
-
-    // Tegn spillerens krop og ben
-    const bodyVertCount = updatePlayerBody(isMoving, dt);
-    gl.bindBuffer(gl.ARRAY_BUFFER, bodyPosBuf);
-    gl.vertexAttribPointer(aPosLoc, 3, gl.FLOAT, false, 0, 0);
-    gl.bindBuffer(gl.ARRAY_BUFFER, bodyColBuf);
-    gl.vertexAttribPointer(aColLoc, 3, gl.FLOAT, false, 0, 0);
-    gl.drawArrays(gl.TRIANGLES, 0, bodyVertCount);
-
-    requestAnimationFrame(loop);
+gl.viewport(0, 0, canvas.width, canvas.height);
+}
+const speed = 8.0 * dt;
+const forwardX = Math.sin(yaw);
+const forwardZ = -Math.cos(yaw);
+const rightX   = Math.cos(yaw);
+const rightZ   = Math.sin(yaw);
+let moveX = 0, moveZ = 0;
+if (keys['KeyW'] || keys['w']) { moveX += forwardX; moveZ += forwardZ; }
+if (keys['KeyS'] || keys['s']) { moveX -= forwardX; moveZ -= forwardZ; }
+if (keys['KeyD'] || keys['d']) { moveX += rightX;   moveZ += rightZ; }
+if (keys['KeyA'] || keys['a']) { moveX -= rightX;   moveZ -= rightZ; }
+const isMoving = (moveX !== 0 || moveZ !== 0);
+if (isMoving) {
+const len = Math.hypot(moveX, moveZ);
+const stepX = (moveX / len) * speed;
+const stepZ = (moveZ / len) * speed;
+// Glidende kollision (tjekker X og Z hver for sig, så man glider langs møbler og vægge)
+if (canMoveTo(px + stepX, pz)) px += stepX;
+if (canMoveTo(px, pz + stepZ)) pz += stepZ;
+}
+// Vis besked når man står ved klædeskabet
+promptEl.style.display = isNearWardrobe() ? 'block' : 'none';
+gl.clearColor(0, 0, 0, 1);
+gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+gl.uniformMatrix4fv(uMatrix, false, getMatrix(canvas.width / canvas.height));
+// Tegn rummet
+gl.bindBuffer(gl.ARRAY_BUFFER, roomPosBuf);
+gl.vertexAttribPointer(aPosLoc, 3, gl.FLOAT, false, 0, 0);
+gl.bindBuffer(gl.ARRAY_BUFFER, roomColBuf);
+gl.vertexAttribPointer(aColLoc, 3, gl.FLOAT, false, 0, 0);
+gl.drawArrays(gl.TRIANGLES, 0, roomData.vertices.length / 3);
+// Tegn spillerens krop og ben
+const bodyVertCount = updatePlayerBody(isMoving, dt);
+gl.bindBuffer(gl.ARRAY_BUFFER, bodyPosBuf);
+gl.vertexAttribPointer(aPosLoc, 3, gl.FLOAT, false, 0, 0);
+gl.bindBuffer(gl.ARRAY_BUFFER, bodyColBuf);
+gl.vertexAttribPointer(aColLoc, 3, gl.FLOAT, false, 0, 0);
+gl.drawArrays(gl.TRIANGLES, 0, bodyVertCount);
+requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
-</script>
-</body>
-</html>
+
