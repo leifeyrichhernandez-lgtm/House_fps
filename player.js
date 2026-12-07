@@ -18,7 +18,7 @@ function pushRotatedBox(v, c, ox, oz, rotY, lx1, y1, lz1, lx2, y2, lz2, r, g, b)
     }
 }
 
-function buildDynamicMesh(px, pyFeet, pz, yaw, character, equipped, swing, doors, items, dt) {
+function buildDynamicMesh(px, pz, yaw, character, equipped, swing, doors = [], items = [], dt = 0.016) {
     const dv = [];
     const dc = [];
     const oz = 0.22;
