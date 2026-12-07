@@ -307,12 +307,14 @@ function loop(now) {
     const dyn = buildDynamicMesh(px, pz, yaw, character, equipped, swing, roomData.doors, roomData.items, dt);
     buildFirstPersonHands(dyn.vertices, dyn.colors, px, cam.py, pz, yaw, pitch, character, walkCycle, isMoving, equipped, weapon, isAiming, muzzleFlash);
 
-    updateCombat(dyn.vertices, dyn.colors, px, cam.py, pz, roomData.doors, canMoveTo, (dmg) => {
+       // Opdater patroner & terrorister (med fuld kollision på vægge og objekter)
+    updateCombat(dyn.vertices, dyn.colors, px, cam.py, pz, roomData.colliders, roomData.doors, canMoveTo, (dmg) => {
         const mult = equipped.vest ? 0.5 : 1.0;
         updateHP(hp - dmg * mult);
     }, (totalKills) => {
         killCountEl.textContent = totalKills;
     }, dt);
+
 
     gl.bindBuffer(gl.ARRAY_BUFFER, dynPosBuf);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(dyn.vertices), gl.DYNAMIC_DRAW);
