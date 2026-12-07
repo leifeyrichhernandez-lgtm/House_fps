@@ -2,62 +2,117 @@
 <html lang="da">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Dead Night 3D FPS</title>
+  <title>3D Rum</title>
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; font-family: 'Courier New', monospace; }
-    body { overflow: hidden; background: #050505; color: #e0e0e0; }
+    body { margin: 0; overflow: hidden; background: #000; }
     canvas { display: block; width: 100vw; height: 100vh; }
-    #hud { position: fixed; inset: 0; pointer-events: none; display: flex; flex-direction: column; justify-content: space-between; padding: 24px; }
-    .top-bar, .bottom-bar { display: flex; justify-content: space-between; font-size: 1.4rem; font-weight: bold; text-shadow: 2px 2px 4px #000; }
-    #health-display { color: #ff4d4d; }
-    #ammo-display { color: #ffd166; }
-    #crosshair { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); font-size: 28px; color: #fff; }
-    #hitmarker { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); font-size: 34px; color: #ff2a2a; opacity: 0; }
-    #reload-hint { position: fixed; top: 58%; left: 50%; transform: translateX(-50%); color: #ff4d4d; font-weight: bold; display: none; text-shadow: 2px 2px 4px #000; }
-    #overlay { position: fixed; inset: 0; background: rgba(5, 5, 8, 0.94); display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 22px; z-index: 10; padding: 20px; }
-    #overlay h1 { font-size: 3rem; color: #cc2929; letter-spacing: 3px; }
-    .weapon-grid { display: flex; gap: 16px; flex-wrap: wrap; justify-content: center; max-width: 820px; }
-    .weapon-card { background: #121418; border: 2px solid #333; padding: 18px; width: 240px; display: flex; flex-direction: column; gap: 10px; }
-    .weapon-card h2 { color: #ffd166; font-size: 1.2rem; }
-    .weapon-card p { font-size: 0.9rem; color: #aaa; line-height: 1.4; flex-grow: 1; }
-    .play-btn { padding: 12px; font-size: 1rem; font-weight: bold; background: #cc2929; color: white; border: none; cursor: pointer; }
-    .play-btn:hover { background: #ff3b3b; }
+    #info {
+      position: fixed;
+      top: 16px;
+      left: 16px;
+      color: white;
+      font-family: monospace;
+      font-size: 16px;
+      background: rgba(0, 0, 0, 0.6);
+      padding: 10px 14px;
+    }
   </style>
 </head>
 <body>
-  <canvas id="game"></canvas>
+  <div id="info">WASD = Ga rundt | Pile (Venstre/Hojre) eller klik+traek med mus = Kig rundt</div>
+  <canvas id="c"></canvas>
 
-  <div id="hud">
-    <div class="top-bar"><div id="wave-display">BOLGE: 1</div><div id="score-display">DRAB: 0</div></div>
-    <div id="crosshair">+</div>
-    <div id="hitmarker">X</div>
-    <div class="bottom-bar"><div id="health-display">LIV: 100</div><div id="ammo-display">AMMO: 6 / 6</div></div>
-    <div id="reload-hint">TRYK [R] FOR AT RELOADE</div>
-  </div>
+  <script>
+    const canvas = document.getElementById('c');
+    const ctx = canvas.getContext('2d');
 
-  <div id="overlay">
-    <h1 id="overlay-title">DEAD NIGHT 3D</h1>
-    <p id="overlay-desc">WASD = Bevaeg dig | Mus eller Pile = Kig rundt | Klik / Space = Skyd | R = Reload<br>Vaelg din pistol for at starte:</p>
-    <div class="weapon-grid" id="weapon-menu">
-      <div class="weapon-card">
-        <h2>REVOLVER .357</h2>
-        <p>6 skud i tromlen. Praecis og kraftig. 2 skud pr. zombie.</p>
-        <button type="button" class="play-btn" data-weapon="revolver">SPIL MED REVOLVER</button>
-      </div>
-      <div class="weapon-card">
-        <h2>TAKTISK 9MM</h2>
-        <p>12 skud i magasinet. Hurtig skudhastighed og lynhurtig reload.</p>
-        <button type="button" class="play-btn" data-weapon="pistol">SPIL MED 9MM</button>
-      </div>
-      <div class="weapon-card">
-        <h2>DESERT EAGLE</h2>
-        <p>7 skud. Ekstrem skade - draeber zombier med et skud!</p>
-        <button type="button" class="play-btn" data-weapon="deagle">SPIL MED DEAGLE</button>
-      </div>
-    </div>
-  </div>
+    function resize() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resize);
+    resize();
 
-  <script src="game.js?v=1"></script>
+    // En simpel 10x10 3D-kasse (1 = vaeg, 0 = gulv)
+    const map = [,
+ ,
+ ,
+ ,
+ ,
+ ,
+ ,
+ ,
+ ,
+      [1,1,1,1,1,1,1,1,1,1]
+    ];
+
+    let px = 5.0, py = 5.0, dir = 0;
+    const keys = {};
+
+    window.addEventListener('keydown', e => keys[e.code] = true);
+    window.addEventListener('keyup', e => keys[e.code] = false);
+
+    // Drej med musen naar du holder knappen nede og traekker
+    let dragging = false, lastX = 0;
+    window.addEventListener('mousedown', e => { dragging = true; lastX = e.clientX; });
+    window.addEventListener('mouseup', () => dragging = false);
+    window.addEventListener('mousemove', e => {
+      if (dragging) {
+        dir += (e.clientX - lastX) * 0.005;
+        lastX = e.clientX;
+      }
+    });
+
+    function loop() {
+      // Bevaegelse
+      const speed = 0.06;
+      if (keys['ArrowLeft']) dir -= 0.04;
+      if (keys['ArrowRight']) dir += 0.04;
+
+      let nx = px, ny = py;
+      if (keys['KeyW']) { nx += Math.cos(dir) * speed; ny += Math.sin(dir) * speed; }
+      if (keys['KeyS']) { nx -= Math.cos(dir) * speed; ny -= Math.sin(dir) * speed; }
+      if (keys['KeyA']) { nx += Math.sin(dir) * speed; ny -= Math.cos(dir) * speed; }
+      if (keys['KeyD']) { nx -= Math.sin(dir) * speed; ny += Math.cos(dir) * speed; }
+
+      if (map[Math.floor(ny)][Math.floor(nx)] === 0) {
+        px = nx;
+        py = ny;
+      }
+
+      // Tegn loft og gulv
+      const w = canvas.width, h = canvas.height;
+      ctx.fillStyle = '#1a1f2b';
+      ctx.fillRect(0, 0, w, h / 2);
+      ctx.fillStyle = '#2d332d';
+      ctx.fillRect(0, h / 2, w, h / 2);
+
+      // Tegn 3D-vaegge
+      const fov = Math.PI / 3;
+      const rays = Math.floor(w / 4);
+
+      for (let i = 0; i < rays; i++) {
+        const angle = (dir - fov / 2) + (i / rays) * fov;
+        const sin = Math.sin(angle), cos = Math.cos(angle);
+        let dist = 0, hit = false;
+
+        while (!hit && dist < 15) {
+          dist += 0.05;
+          const rx = Math.floor(px + cos * dist);
+          const ry = Math.floor(py + sin * dist);
+          if (map[ry] && map[ry][rx] === 1) hit = true;
+        }
+
+        const wallH = h / (dist * Math.cos(angle - dir));
+        const shade = Math.max(40, 220 - dist * 16);
+        ctx.fillStyle = `rgb(${shade}, ${shade * 0.9}, ${shade * 0.8})`;
+        ctx.fillRect(i * 4, (h - wallH) / 2, 5, wallH);
+      }
+
+      requestAnimationFrame(loop);
+    }
+
+    loop();
+  </script>
 </body>
 </html>
