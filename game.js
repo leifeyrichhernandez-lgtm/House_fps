@@ -1,4 +1,4 @@
-// game.js - Styring, kollision, liv-bar og spil-loop
+// game.js - Styring, menuer (Character Customization + Våbenskab) og spil-loop
 
 const canvas = document.getElementById('game');
 const gl = canvas.getContext('webgl');
@@ -6,6 +6,8 @@ const promptEl = document.getElementById('prompt');
 const roomNameEl = document.getElementById('roomName');
 const hpTextEl = document.getElementById('hpText');
 const hpBarFillEl = document.getElementById('hpBarFill');
+const wardrobeMenu = document.getElementById('wardrobeMenu');
+const gunCabinetMenu = document.getElementById('gunCabinetMenu');
 canvas.focus();
 
 // 1. WebGL Opsætning
@@ -44,19 +46,67 @@ const aColLoc = gl.getAttribLocation(program, 'aColor');
 gl.enableVertexAttribArray(aPosLoc);
 gl.enableVertexAttribArray(aColLoc);
 
-// 2. Spillerens tilstand & Liv-bar
+// 2. Spillerens tilstand, Udstyr & Våben
 let px = 0, pz = 6, hp = 100, maxHp = 100;
-let character = 'mand', yaw = 0, pitch = 0, walkCycle = 0;
+let character = 'mand', weapon = 'none';
+let yaw = 0, pitch = 0, walkCycle = 0, menuOpen = false;
 const keys = {};
+
+const unlocked = { vest: false, watch: false, boots: false };
+const equipped = { vest: false, watch: false, boots: false };
+
+// Menu-funktioner (kaldes fra HTML-knapperne)
+window.setCharacter = function(c) {
+    character = c;
+    document.getElementById('btnMand').classList.toggle('active', c === 'mand');
+    document.getElementById('btnKvinde').classList.toggle('active', c === 'kvinde');
+};
+
+window.toggleEquip = function(item) {
+    if (!unlocked[item]) return;
+    equipped[item] = !equipped[item];
+    updateMenuButtons();
+};
+
+window.setWeapon = function(w) {
+    weapon = w;
+    ['none', 'pistol', 'shotgun', 'rifle'].forEach(id => {
+        const btn = document.getElementById('wep' + id.charAt(0).toUpperCase() + id.slice(1));
+        if (btn) btn.classList.toggle('active', w === id);
+    });
+};
+
+window.closeMenus = function() {
+    wardrobeMenu.style.display = 'none';
+    gunCabinetMenu.style.display = 'none';
+    menuOpen = false;
+    canvas.focus();
+    if (canvas.requestPointerLock) canvas.requestPointerLock();
+};
+
+function updateMenuButtons() {
+    const names = { vest: 'Skudsikker vest', watch: 'Guldur', boots: 'Taktiske støvler' };
+    const ids = { vest: 'btnVest', watch: 'btnWatch', boots: 'btnBoots' };
+    for (let k in names) {
+        const btn = document.getElementById(ids[k]);
+        btn.disabled = !unlocked[k];
+        if (!unlocked[k]) btn.textContent = names[k] + ' (Ikke fundet i huset)';
+        else btn.textContent = names[k] + (equipped[k] ? ' [PÅ]' : ' [TAG PÅ]');
+        btn.classList.toggle('active', equipped[k]);
+    }
+}
+
+function openMenu(el) {
+    menuOpen = true;
+    el.style.display = 'block';
+    if (document.exitPointerLock) document.exitPointerLock();
+    for (let k in keys) keys[k] = false;
+}
 
 function updateHP(newHp) {
     hp = Math.max(0, Math.min(maxHp, newHp));
     hpTextEl.textContent = Math.round(hp);
-    const pct = (hp / maxHp) * 100;
-    hpBarFillEl.style.width = pct + '%';
-    if (pct > 50) hpBarFillEl.style.background = 'linear-gradient(90deg, #2ecc71, #27ae60)';
-    else if (pct > 25) hpBarFillEl.style.background = 'linear-gradient(90deg, #f1c40f, #f39c12)';
-    else hpBarFillEl.style.background = 'linear-gradient(90deg, #e74c3c, #c0392b)';
+    hpBarFillEl.style.width = ((hp / maxHp) * 100) + '%';
 }
 updateHP(100);
 
@@ -67,13 +117,11 @@ function getCurrentRoom() {
     if (px > 4 && pz > 20 && pz <= 38) return 'Stue';
     if (px < -4 && pz > 38 && pz <= 54) return 'Toilet';
     if (px > 4 && pz > 38 && pz <= 54) return 'Værelse';
-    if (pz > 56) return 'Entré';
-    return 'Hus';
+    return 'Entré';
 }
 
-function isNearWardrobe() {
-    return px > 13.0 && px < 20.0 && pz > -10.5 && pz < 0.5;
-}
+function isNearWardrobe() { return px > 13.0 && px < 20.0 && pz > -10.5 && pz < 0.0; }
+function isNearGunCabinet() { return px > 13.0 && px < 20.0 && pz >= 0.5 && pz < 8.5; }
 
 function getNearbyDoor() {
     for (const d of roomData.doors) {
@@ -84,29 +132,53 @@ function getNearbyDoor() {
     return null;
 }
 
+function getNearbyItem() {
+    for (const it of roomData.items) {
+        if (!it.collected && Math.hypot(px - it.x, pz - it.z) < 3.5) return it;
+    }
+    return null;
+}
+
 // 3. Tastatur & Mus
 window.addEventListener('keydown', e => {
     const code = e.code, key = e.key.toLowerCase();
+    if (code === 'Escape' && menuOpen) { closeMenus(); return; }
+
     if ((code === 'KeyE' || key === 'e') && !keys[code]) {
+        if (menuOpen) { closeMenus(); return; }
+        const item = getNearbyItem();
         const door = getNearbyDoor();
-        if (door) door.open = !door.open;
-        else if (isNearWardrobe()) character = (character === 'mand') ? 'kvinde' : 'mand';
+
+        if (item) {
+            item.collected = true;
+            unlocked[item.id] = true;
+            updateMenuButtons();
+        } else if (door) {
+            door.open = !door.open;
+        } else if (isNearWardrobe()) {
+            updateMenuButtons();
+            openMenu(wardrobeMenu);
+        } else if (isNearGunCabinet()) {
+            openMenu(gunCabinetMenu);
+        }
     }
-    keys[code] = true; keys[key] = true;
+    if (!menuOpen) { keys[code] = true; keys[key] = true; }
 });
 window.addEventListener('keyup', e => { keys[e.code] = false; keys[e.key.toLowerCase()] = false; });
 window.addEventListener('blur', () => { for (let k in keys) keys[k] = false; });
 
 canvas.addEventListener('click', () => {
-    canvas.focus();
-    if (document.pointerLockElement !== canvas && canvas.requestPointerLock) canvas.requestPointerLock();
+    if (!menuOpen) {
+        canvas.focus();
+        if (document.pointerLockElement !== canvas && canvas.requestPointerLock) canvas.requestPointerLock();
+    }
 });
 
 let dragging = false;
-window.addEventListener('mousedown', () => dragging = true);
+window.addEventListener('mousedown', () => { if (!menuOpen) dragging = true; });
 window.addEventListener('mouseup', () => dragging = false);
 window.addEventListener('mousemove', e => {
-    if (document.pointerLockElement === canvas || dragging) {
+    if (!menuOpen && (document.pointerLockElement === canvas || dragging)) {
         yaw += e.movementX * 0.003;
         pitch += e.movementY * 0.003;
         pitch = Math.max(-1.55, Math.min(1.55, pitch));
@@ -133,8 +205,9 @@ function canMoveTo(nx, nz) {
 }
 
 // 5. Kamera-matrix & Spil-loop
-function getMatrix(aspect) {
-    const py = (character === 'mand') ? 1.78 : 1.66;
+function getMatrix(aspect, headBobY = 0) {
+    const basePy = (character === 'mand') ? 1.78 : 1.66;
+    const py = basePy + headBobY;
     const f = 1.0 / Math.tan(1.15 / 2), near = 0.08, far = 180.0, nf = 1 / (near - far);
     const proj = [f/aspect,0,0,0, 0,f,0,0, 0,0,(far+near)*nf,-1, 0,0,2*far*near*nf,0];
     const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
@@ -149,7 +222,7 @@ function getMatrix(aspect) {
             out[j*4+i] = proj[0*4+i]*view[j*4+0] + proj[1*4+i]*view[j*4+1] + proj[2*4+i]*view[j*4+2] + proj[3*4+i]*view[j*4+3];
         }
     }
-    return out;
+    return { matrix: out, py };
 }
 
 const uMatrix = gl.getUniformLocation(program, 'uMatrix');
@@ -170,10 +243,12 @@ function loop(now) {
     const rightX = Math.cos(yaw), rightZ = Math.sin(yaw);
 
     let moveX = 0, moveZ = 0;
-    if (keys['KeyW'] || keys['w']) { moveX += forwardX; moveZ += forwardZ; }
-    if (keys['KeyS'] || keys['s']) { moveX -= forwardX; moveZ -= forwardZ; }
-    if (keys['KeyD'] || keys['d']) { moveX += rightX;   moveZ += rightZ; }
-    if (keys['KeyA'] || keys['a']) { moveX -= rightX;   moveZ -= rightZ; }
+    if (!menuOpen) {
+        if (keys['KeyW'] || keys['w']) { moveX += forwardX; moveZ += forwardZ; }
+        if (keys['KeyS'] || keys['s']) { moveX -= forwardX; moveZ -= forwardZ; }
+        if (keys['KeyD'] || keys['d']) { moveX += rightX;   moveZ += rightZ; }
+        if (keys['KeyA'] || keys['a']) { moveX -= rightX;   moveZ -= rightZ; }
+    }
 
     const isMoving = (moveX !== 0 || moveZ !== 0);
     if (isMoving) {
@@ -187,38 +262,46 @@ function loop(now) {
     }
 
     roomNameEl.textContent = getCurrentRoom();
+    const nearItem = getNearbyItem();
     const nearDoor = getNearbyDoor();
-    if (nearDoor) {
-        promptEl.innerHTML = 'Tryk <b>E</b> for at ' + (nearDoor.open ? 'lukke' : 'åbne') + ' <b>' + nearDoor.name + '</b>';
-        promptEl.style.display = 'block';
-    } else if (isNearWardrobe()) {
-        const label = (character === 'mand') ? 'Mand' : 'Kvinde';
-        promptEl.innerHTML = 'Tryk <b>E</b> for at skifte karakter (Nu: <b>' + label + '</b>)';
-        promptEl.style.display = 'block';
-    } else {
+
+    if (menuOpen) {
         promptEl.style.display = 'none';
-    }
-
-    gl.clearColor(0, 0, 0, 1);
-    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    gl.uniformMatrix4fv(uMatrix, false, getMatrix(canvas.width / canvas.height));
-
-    gl.bindBuffer(gl.ARRAY_BUFFER, roomPosBuf);
-    gl.vertexAttribPointer(aPosLoc, 3, gl.FLOAT, false, 0, 0);
-    gl.bindBuffer(gl.ARRAY_BUFFER, roomColBuf);
-    gl.vertexAttribPointer(aColLoc, 3, gl.FLOAT, false, 0, 0);
-    gl.drawArrays(gl.TRIANGLES, 0, roomData.vertices.length / 3);
-
-    const swing = isMoving ? Math.sin(walkCycle) * 0.22 : 0;
-    const dyn = buildDynamicMesh(px, pz, yaw, character, swing, roomData.doors, dt);
-    gl.bindBuffer(gl.ARRAY_BUFFER, dynPosBuf);
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(dyn.vertices), gl.DYNAMIC_DRAW);
-    gl.vertexAttribPointer(aPosLoc, 3, gl.FLOAT, false, 0, 0);
-    gl.bindBuffer(gl.ARRAY_BUFFER, dynColBuf);
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(dyn.colors), gl.DYNAMIC_DRAW);
-    gl.vertexAttribPointer(aColLoc, 3, gl.FLOAT, false, 0, 0);
-    gl.drawArrays(gl.TRIANGLES, 0, dyn.vertices.length / 3);
-
-    requestAnimationFrame(loop);
+    } else if (nearItem) {
+promptEl.innerHTML = 'Tryk E for at samle ' + nearItem.name + ' op';
+promptEl.style.display = 'block';
+} else if (nearDoor) {
+promptEl.innerHTML = 'Tryk E for at ' + (nearDoor.open ? 'lukke' : 'åbne') + ' ' + nearDoor.name + '';
+promptEl.style.display = 'block';
+} else if (isNearWardrobe()) {
+promptEl.innerHTML = 'Tryk E for at åbne Character Customization';
+promptEl.style.display = 'block';
+} else if (isNearGunCabinet()) {
+promptEl.innerHTML = 'Tryk E for at åbne Våbenskab';
+promptEl.style.display = 'block';
+} else {
+promptEl.style.display = 'none';
+}
+gl.clearColor(0, 0, 0, 1);
+gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+const headBobY = isMoving ? Math.abs(Math.sin(walkCycle)) * 0.045 : 0;
+const cam = getMatrix(canvas.width / canvas.height, headBobY);
+gl.uniformMatrix4fv(uMatrix, false, cam.matrix);
+gl.bindBuffer(gl.ARRAY_BUFFER, roomPosBuf);
+gl.vertexAttribPointer(aPosLoc, 3, gl.FLOAT, false, 0, 0);
+gl.bindBuffer(gl.ARRAY_BUFFER, roomColBuf);
+gl.vertexAttribPointer(aColLoc, 3, gl.FLOAT, false, 0, 0);
+gl.drawArrays(gl.TRIANGLES, 0, roomData.vertices.length / 3);
+const swing = isMoving ? Math.sin(walkCycle) * 0.24 : 0;
+const dyn = buildDynamicMesh(px, pz, yaw, character, equipped, swing, roomData.doors, roomData.items, dt);
+buildFirstPersonHands(dyn.vertices, dyn.colors, px, cam.py, pz, yaw, pitch, character, walkCycle, isMoving, equipped, weapon);
+gl.bindBuffer(gl.ARRAY_BUFFER, dynPosBuf);
+gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(dyn.vertices), gl.DYNAMIC_DRAW);
+gl.vertexAttribPointer(aPosLoc, 3, gl.FLOAT, false, 0, 0);
+gl.bindBuffer(gl.ARRAY_BUFFER, dynColBuf);
+gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(dyn.colors), gl.DYNAMIC_DRAW);
+gl.vertexAttribPointer(aColLoc, 3, gl.FLOAT, false, 0, 0);
+gl.drawArrays(gl.TRIANGLES, 0, dyn.vertices.length / 3);
+requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
