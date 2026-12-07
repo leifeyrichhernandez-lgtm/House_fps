@@ -68,6 +68,11 @@
 </head>
 <body>
     <div id="crosshair">+</div>
+     <div id="sniperScope" style="display:none; position:fixed; inset:0; pointer-events:none; background:radial-gradient(circle, transparent 28%, rgba(0,0,0,0.97) 31%); z-index:4;">
+        <div style="position:absolute; top:50%; left:0; right:0; height:2px; background:rgba(0,0,0,0.85);"></div>
+        <div style="position:absolute; left:50%; top:0; bottom:0; width:2px; background:rgba(0,0,0,0.85);"></div>
+        <div style="position:absolute; top:50%; left:50%; width:6px; height:6px; background:red; border-radius:50%; transform:translate(-50%,-50%);"></div>
+    </div>
     <div id="roomTag">Område: <b id="roomName">Soveværelse</b></div>
     <div id="scoreTag">Nedkæmpede terrorister: <b id="killCount">0</b></div>
     <div id="prompt">Tryk <b>E</b></div>
