@@ -8,7 +8,6 @@ let isReloading = false;
 let wave = 1;
 let kills = 0;
 let isGameOver = false;
-let isPlaying = false;
 let isLocked = false;
 
 // --- SCENE, KAMERA & RENDERER ---
@@ -22,13 +21,14 @@ camera.rotation.order = 'YXZ';
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true;
 document.body.appendChild(renderer.domElement);
 
 // --- LYS ---
-const ambientLight = new THREE.AmbientLight(0x1a2233, 0.7);
+const ambientLight = new THREE.AmbientLight(0x1a2233, 0.6);
 scene.add(ambientLight);
 
-const flashlight = new THREE.SpotLight(0xfffaed, 28, 35, Math.PI / 5, 0.4, 1);
+const flashlight = new THREE.SpotLight(0xfffaed, 25, 35, Math.PI / 5, 0.4, 1);
 flashlight.position.set(0.2, -0.1, 0);
 flashlight.target.position.set(0, 0, -10);
 camera.add(flashlight);
@@ -107,7 +107,7 @@ function spawnZombie() {
   group.add(body, head, eyeL, eyeR);
 
   const angle = Math.random() * Math.PI * 2;
-  const dist = 20 + Math.random() * 14;
+  const dist = 22 + Math.random() * 15;
   group.position.set(
     camera.position.x + Math.cos(angle) * dist,
     0,
@@ -133,13 +133,15 @@ function startWave(waveNum) {
   }
 }
 
-// --- STYRING ---
+// --- STYRING & POINTER LOCK ---
 const keys = {};
 document.addEventListener('keydown', (e) => {
   keys[e.code] = true;
-  if (e.code === 'KeyR' && !isReloading && ammo < maxAmmo && isPlaying) reload();
+  if (e.code === 'KeyR' && !isReloading && ammo < maxAmmo && isLocked) reload();
 });
-document.addEventListener('keyup', (e) => (keys[e.code] = false));
+document.addEventListener('keyup', (e) => {
+  keys[e.code] = false;
+});
 
 const overlay = document.getElementById('overlay');
 const startBtn = document.getElementById('start-btn');
@@ -149,49 +151,18 @@ startBtn.addEventListener('click', () => {
     location.reload();
     return;
   }
-  isPlaying = true;
-  overlay.style.display = 'none';
-
-  // Forsøg at låse musen (hvis browseren tillader det)
-  if (document.body.requestPointerLock) {
-    try {
-      document.body.requestPointerLock();
-    } catch (err) {
-      console.warn('Pointer lock ikke tilgængelig, bruger fallback.');
-    }
-  }
+  document.body.requestPointerLock();
 });
 
 document.addEventListener('pointerlockchange', () => {
   isLocked = document.pointerLockElement === document.body;
-  // Hvis brugeren trykker ESC for at låse musen op midt i spillet, vis pausemenuen
-  if (!isLocked && isPlaying && !isGameOver) {
-    isPlaying = false;
-    document.getElementById('overlay-title').innerText = 'PAUSE';
-    startBtn.innerText = 'FORTSÆT SPIL';
-    overlay.style.display = 'flex';
-  }
+  overlay.style.display = isLocked ? 'none' : 'flex';
 });
 
-// Musestyring (virker både med Pointer Lock og som backup ved træk/bevægelse)
-let lastMouseX = null;
-let lastMouseY = null;
-
 document.addEventListener('mousemove', (e) => {
-  if (!isPlaying) return;
-
-  if (isLocked) {
-    camera.rotation.y -= e.movementX * 0.0022;
-    camera.rotation.x -= e.movementY * 0.0022;
-  } else {
-    if (lastMouseX !== null && lastMouseY !== null) {
-      camera.rotation.y -= (e.clientX - lastMouseX) * 0.004;
-      camera.rotation.x -= (e.clientY - lastMouseY) * 0.004;
-    }
-    lastMouseX = e.clientX;
-    lastMouseY = e.clientY;
-  }
-
+  if (!isLocked) return;
+  camera.rotation.y -= e.movementX * 0.0022;
+  camera.rotation.x -= e.movementY * 0.0022;
   camera.rotation.x = Math.max(-Math.PI / 2.2, Math.min(Math.PI / 2.2, camera.rotation.x));
 });
 
@@ -220,17 +191,13 @@ function reload() {
 function showHitmarker() {
   const hm = document.getElementById('hitmarker');
   hm.style.opacity = '1';
-  setTimeout(() => (hm.style.opacity = '0'), 120);
+  setTimeout(() => {
+    hm.style.opacity = '0';
+  }, 120);
 }
 
 document.addEventListener('mousedown', (e) => {
-  if (!isPlaying || e.button !== 0 || isReloading || isGameOver) return;
-
-  // Hvis musen ikke er låst endnu, prøv igen ved første skud
-  if (!isLocked && document.body.requestPointerLock) {
-    try { document.body.requestPointerLock(); } catch (_) {}
-  }
-
+  if (!isLocked || e.button !== 0 || isReloading || isGameOver) return;
   if (ammo <= 0) {
     document.getElementById('reload-hint').style.display = 'block';
     return;
@@ -239,7 +206,9 @@ document.addEventListener('mousedown', (e) => {
   ammo--;
   gunRecoil = 0.25;
   muzzleFlash.intensity = 15;
-  setTimeout(() => (muzzleFlash.intensity = 0), 60);
+  setTimeout(() => {
+    muzzleFlash.intensity = 0;
+  }, 60);
   updateHUD();
 
   raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
@@ -285,15 +254,15 @@ function animate() {
   requestAnimationFrame(animate);
   const dt = Math.min(clock.getDelta(), 0.1);
 
-  if (isPlaying && !isGameOver) {
+  if (isLocked && !isGameOver) {
     const speed = 6.5;
     const forward = new THREE.Vector3(0, 0, -1).applyAxisAngle(new THREE.Vector3(0, 1, 0), camera.rotation.y);
     const right = new THREE.Vector3(1, 0, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), camera.rotation.y);
 
-    if (keys['KeyW'] || keys['ArrowUp']) camera.position.addScaledVector(forward, speed * dt);
-    if (keys['KeyS'] || keys['ArrowDown']) camera.position.addScaledVector(forward, -speed * dt);
-    if (keys['KeyA'] || keys['ArrowLeft']) camera.position.addScaledVector(right, -speed * dt);
-    if (keys['KeyD'] || keys['ArrowRight']) camera.position.addScaledVector(right, speed * dt);
+    if (keys['KeyW']) camera.position.addScaledVector(forward, speed * dt);
+    if (keys['KeyS']) camera.position.addScaledVector(forward, -speed * dt);
+    if (keys['KeyA']) camera.position.addScaledVector(right, -speed * dt);
+    if (keys['KeyD']) camera.position.addScaledVector(right, speed * dt);
 
     camera.position.x = Math.max(-45, Math.min(45, camera.position.x));
     camera.position.z = Math.max(-45, Math.min(45, camera.position.z));
@@ -319,3 +288,29 @@ function animate() {
         z.position.addScaledVector(toPlayer, z.userData.speed * dt);
       } else {
         z.userData.attackCooldown -= dt;
+        if (z.userData.attackCooldown <= 0) {
+          health -= 20;
+          z.userData.attackCooldown = 1.0;
+          updateHUD();
+
+          if (health <= 0) {
+            isGameOver = true;
+            document.exitPointerLock();
+            document.getElementById('overlay-title').innerText = 'DU DØDE';
+            document.getElementById('overlay-desc').innerText = `Du nåede til bølge ${wave} og fik ${kills} drab.`;
+            startBtn.innerText = 'PRØV IGEN';
+            overlay.style.display = 'flex';
+          }
+        }
+      }
+    }
+  }
+
+  renderer.render(scene, camera);
+}
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
