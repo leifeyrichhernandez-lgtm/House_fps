@@ -1,3 +1,5 @@
+**
+```javascript
 const canvas = document.getElementById('game');
 const gl = canvas.getContext('webgl');
 const promptEl = document.getElementById('prompt');
@@ -9,6 +11,8 @@ const ammoHudEl = document.getElementById('ammoHud');
 const weaponLabelEl = document.getElementById('weaponLabel');
 const ammoTextEl = document.getElementById('ammoText');
 const reloadHintEl = document.getElementById('reloadHint');
+const crosshairEl = document.getElementById('crosshair');
+const sniperScopeEl = document.getElementById('sniperScope');
 const wardrobeMenu = document.getElementById('wardrobeMenu');
 const gunCabinetMenu = document.getElementById('gunCabinetMenu');
 const gameOverMenu = document.getElementById('gameOverMenu');
@@ -50,14 +54,15 @@ gl.enableVertexAttribArray(aPosLoc);
 gl.enableVertexAttribArray(aColLoc);
 
 let px = 0, pz = 6, hp = 100, maxHp = 100;
+let jumpY = 0, jumpVel = 0, isGrounded = true;
 let character = 'mand', weapon = 'none';
 let yaw = 0, pitch = 0, walkCycle = 0, menuOpen = false, isDead = false;
 let isAiming = false, isFiring = false, fireCooldown = 0, muzzleFlash = 0;
 let reloadTimer = 0;
 const keys = {};
 
-const maxAmmo = { none: 0, pistol: 15, shotgun: 8, rifle: 30 };
-const currentAmmo = { none: 0, pistol: 15, shotgun: 8, rifle: 30 };
+const maxAmmo = { none: 0, pistol: 15, shotgun: 8, rifle: 30, sniper: 5 };
+const currentAmmo = { none: 0, pistol: 15, shotgun: 8, rifle: 30, sniper: 5 };
 
 const unlocked = { vest: false, watch: false, boots: false };
 const equipped = { vest: false, watch: false, boots: false };
@@ -68,7 +73,7 @@ function updateAmmoHUD() {
         return;
     }
     ammoHudEl.style.display = 'block';
-    const titles = { pistol: '9MM PISTOL', shotgun: 'HAGLGEVÆR', rifle: 'MASKINGEVÆR' };
+    const titles = { pistol: '9MM PISTOL', shotgun: 'HAGLGEVÆR', rifle: 'M4 KARABIN', sniper: 'SNIPER RIFFEL' };
     weaponLabelEl.textContent = titles[weapon];
     ammoTextEl.textContent = currentAmmo[weapon] + ' / ' + maxAmmo[weapon];
     if (reloadTimer > 0) reloadHintEl.textContent = 'GENLADER...';
@@ -79,7 +84,7 @@ function updateAmmoHUD() {
 function startReload() {
     if (weapon === 'none' || reloadTimer > 0) return;
     if (currentAmmo[weapon] >= maxAmmo[weapon]) return;
-    reloadTimer = 1.5;
+    reloadTimer = (weapon === 'sniper') ? 2.2 : 1.5;
     isAiming = false;
     updateAmmoHUD();
 }
@@ -97,7 +102,8 @@ window.toggleEquip = function(item) {
 window.setWeapon = function(w) {
     weapon = w;
     reloadTimer = 0;
-    ['none', 'pistol', 'shotgun', 'rifle'].forEach(id => {
+    isAiming = false;
+    ['none', 'pistol', 'shotgun', 'rifle', 'sniper'].forEach(id => {
         const btn = document.getElementById('wep' + id.charAt(0).toUpperCase() + id.slice(1));
         if (btn) btn.classList.toggle('active', w === id);
     });
@@ -164,7 +170,6 @@ function getNearbyDoor() {
 }
 function getNearbyItem() {
     for (const it of (roomData.items || [])) {
-
         if (!it.collected && Math.hypot(px - it.x, pz - it.z) < 3.5) return it;
     }
     return null;
@@ -182,22 +187,25 @@ function shootWeapon(py) {
     const fx = sy * cp, fy = -sp, fz = -cy * cp;
 
     if (weapon === 'pistol') {
-        fireCooldown = 0.28;
-        spawnBullet(px + fx*0.8, py - 0.15 + fy*0.8, pz + fz*0.8, fx, fy, fz, 35, true);
+        fireCooldown = 0.26;
+        spawnBullet(px + fx*0.8, py - 0.14 + fy*0.8, pz + fz*0.8, fx, fy, fz, 35, true);
     } else if (weapon === 'shotgun') {
         fireCooldown = 0.75;
         for (let i = 0; i < 6; i++) {
             const sx = fx + (Math.random() - 0.5) * 0.14;
             const sy2 = fy + (Math.random() - 0.5) * 0.10;
             const sz = fz + (Math.random() - 0.5) * 0.14;
-            spawnBullet(px + fx*1.0, py - 0.15 + fy*1.0, pz + fz*1.0, sx, sy2, sz, 25, true);
+            spawnBullet(px + fx*1.0, py - 0.14 + fy*1.0, pz + fz*1.0, sx, sy2, sz, 25, true);
         }
     } else if (weapon === 'rifle') {
         fireCooldown = 0.11;
-        const sx = fx + (Math.random() - 0.5) * 0.03;
-        const sy2 = fy + (Math.random() - 0.5) * 0.03;
-        const sz = fz + (Math.random() - 0.5) * 0.03;
-        spawnBullet(px + fx*1.0, py - 0.15 + fy*1.0, pz + fz*1.0, sx, sy2, sz, 24, true);
+        const sx = fx + (Math.random() - 0.5) * 0.025;
+        const sy2 = fy + (Math.random() - 0.5) * 0.025;
+        const sz = fz + (Math.random() - 0.5) * 0.025;
+        spawnBullet(px + fx*1.0, py - 0.14 + fy*1.0, pz + fz*1.0, sx, sy2, sz, 26, true);
+    } else if (weapon === 'sniper') {
+        fireCooldown = 1.05;
+        spawnBullet(px + fx*1.1, py - 0.10 + fy*1.1, pz + fz*1.1, fx, fy, fz, 120, true);
     }
 }
 
@@ -205,6 +213,10 @@ window.addEventListener('contextmenu', e => e.preventDefault());
 window.addEventListener('keydown', e => {
     const code = e.code, key = e.key.toLowerCase();
     if (code === 'Escape' && menuOpen && !isDead) { closeMenus(); return; }
+    if (code === 'Space' && isGrounded && !menuOpen && !isDead) {
+        jumpVel = 6.8;
+        isGrounded = false;
+    }
     if ((code === 'KeyR' || key === 'r') && !keys[code] && !menuOpen && !isDead) startReload();
     if ((code === 'KeyE' || key === 'e') && !keys[code] && !isDead) {
         if (menuOpen) { closeMenus(); return; }
@@ -233,7 +245,7 @@ window.addEventListener('mouseup', e => {
 });
 window.addEventListener('mousemove', e => {
     if (!menuOpen && (document.pointerLockElement === canvas || dragging)) {
-        const sens = isAiming ? 0.0016 : 0.003;
+        const sens = (isAiming && weapon === 'sniper') ? 0.0007 : (isAiming ? 0.0016 : 0.003);
         yaw += e.movementX * sens;
         pitch += e.movementY * sens;
         pitch = Math.max(-1.55, Math.min(1.55, pitch));
@@ -260,11 +272,13 @@ function canMoveTo(nx, nz) {
 
 let currentFov = 1.15;
 function getMatrix(aspect, headBobY = 0) {
-    const targetFov = (isAiming && weapon !== 'none') ? 0.65 : 1.15;
-    currentFov += (targetFov - currentFov) * 0.2;
+    let targetFov = 1.15;
+    if (isAiming && weapon === 'sniper' && reloadTimer <= 0) targetFov = 0.25;
+    else if (isAiming && weapon !== 'none' && reloadTimer <= 0) targetFov = 0.65;
+    currentFov += (targetFov - currentFov) * 0.22;
 
     const basePy = (character === 'mand') ? 1.78 : 1.66;
-    const py = basePy + headBobY;
+    const py = basePy + jumpY + headBobY;
     const f = 1.0 / Math.tan(currentFov / 2), near = 0.08, far = 260.0, nf = 1 / (near - far);
     const proj = [f/aspect,0,0,0, 0,f,0,0, 0,0,(far+near)*nf,-1, 0,0,2*far*near*nf,0];
     const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
@@ -304,29 +318,53 @@ function loop(now) {
         }
     }
 
-    const baseSpeed = isAiming ? 4.2 : 8.5;
-    const speed = baseSpeed * dt;
+    // Hop & Tyngdekraft
+    if (!isGrounded) {
+        jumpY += jumpVel * dt;
+        jumpVel -= 18.0 * dt;
+        if (jumpY <= 0) {
+            jumpY = 0;
+            jumpVel = 0;
+            isGrounded = true;
+        }
+    }
+
     const forwardX = Math.sin(yaw), forwardZ = -Math.cos(yaw);
     const rightX = Math.cos(yaw), rightZ = Math.sin(yaw);
 
     let moveX = 0, moveZ = 0;
+    let movingForward = false;
     if (!menuOpen) {
-        if (keys['KeyW'] || keys['w']) { moveX += forwardX; moveZ += forwardZ; }
+        if (keys['KeyW'] || keys['w']) { moveX += forwardX; moveZ += forwardZ; movingForward = true; }
         if (keys['KeyS'] || keys['s']) { moveX -= forwardX; moveZ -= forwardZ; }
         if (keys['KeyD'] || keys['d']) { moveX += rightX;   moveZ += rightZ; }
         if (keys['KeyA'] || keys['a']) { moveX -= rightX;   moveZ -= rightZ; }
     }
 
+    const isSprinting = (keys['ShiftLeft'] || keys['ShiftRight']) && movingForward && !isAiming && reloadTimer <= 0 && !menuOpen;
+    const baseSpeed = isAiming ? 4.0 : (isSprinting ? 13.5 : 8.5);
+    const speed = baseSpeed * dt;
+
     const isMoving = (moveX !== 0 || moveZ !== 0);
+    if (isMoving && isGrounded) {
+        walkCycle += dt * (isAiming ? 6 : (isSprinting ? 15 : 10));
+    } else if (!isGrounded) {
+        walkCycle = 0.6;
+    } else {
+        walkCycle = 0;
+    }
+
     if (isMoving) {
-        walkCycle += dt * (isAiming ? 6 : 10);
         const len = Math.hypot(moveX, moveZ);
         const stepX = (moveX / len) * speed, stepZ = (moveZ / len) * speed;
         if (canMoveTo(px + stepX, pz)) px += stepX;
         if (canMoveTo(px, pz + stepZ)) pz += stepZ;
-    } else {
-        walkCycle = 0;
     }
+
+    // Skift mellem normalt sigtekorn og sniper-scope
+    const scopedIn = (isAiming && weapon === 'sniper' && reloadTimer <= 0 && !menuOpen);
+    sniperScopeEl.style.display = scopedIn ? 'block' : 'none';
+    crosshairEl.style.display = scopedIn ? 'none' : 'block';
 
     roomNameEl.textContent = getCurrentRoom();
     const nearItem = getNearbyItem(), nearDoor = getNearbyDoor();
@@ -339,7 +377,7 @@ function loop(now) {
 
     gl.clearColor(0.53, 0.81, 0.98, 1.0);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    const headBobY = isMoving ? Math.abs(Math.sin(walkCycle)) * (isAiming ? 0.015 : 0.045) : 0;
+    const headBobY = (isMoving && isGrounded) ? Math.abs(Math.sin(walkCycle)) * (isAiming ? 0.012 : (isSprinting ? 0.075 : 0.045)) : 0;
     const cam = getMatrix(canvas.width / canvas.height, headBobY);
     gl.uniformMatrix4fv(uMatrix, false, cam.matrix);
 
@@ -351,25 +389,22 @@ function loop(now) {
     gl.vertexAttribPointer(aColLoc, 3, gl.FLOAT, false, 0, 0);
     gl.drawArrays(gl.TRIANGLES, 0, roomData.vertices.length / 3);
 
-    const swing = isMoving ? Math.sin(walkCycle) * 0.24 : 0;
-    const dyn = buildDynamicMesh(px, pz, yaw, character, equipped, swing, roomData.doors, roomData.items, dt);
-    buildFirstPersonHands(dyn.vertices, dyn.colors, px, cam.py, pz, yaw, pitch, character, walkCycle, isMoving, equipped, weapon, isAiming, muzzleFlash);
-
+    const swing = isMoving ? Math.sin(walkCycle) * (isSprinting ? 0.34 : 0.24) : 0;
+    const dyn = buildDynamicMesh(px, pz, yaw, character, equipped, swing, roomData.doors, roomData.items, dt, jumpY);
+    buildFirstPersonHands(dyn.vertices, dyn.colors, px, cam.py, pz, yaw, pitch, character, walkCycle, isMoving, equipped, weapon, isAiming, muzzleFlash, reloadTimer, isSprinting);
     updateCombat(dyn.vertices, dyn.colors, px, cam.py, pz, roomData.colliders, roomData.doors, canMoveTo, (dmg) => {
-        const mult = equipped.vest ? 0.5 : 1.0;
-        updateHP(hp - dmg * mult);
-    }, (totalKills) => {
-        killCountEl.textContent = totalKills;
-    }, dt);
-
-    gl.bindBuffer(gl.ARRAY_BUFFER, dynPosBuf);
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(dyn.vertices), gl.DYNAMIC_DRAW);
-    gl.vertexAttribPointer(aPosLoc, 3, gl.FLOAT, false, 0, 0);
-    gl.bindBuffer(gl.ARRAY_BUFFER, dynColBuf);
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(dyn.colors), gl.DYNAMIC_DRAW);
-    gl.vertexAttribPointer(aColLoc, 3, gl.FLOAT, false, 0, 0);
-    gl.drawArrays(gl.TRIANGLES, 0, dyn.vertices.length / 3);
-
-    requestAnimationFrame(loop);
+const mult = equipped.vest ? 0.5 : 1.0;
+updateHP(hp - dmg * mult);
+}, (totalKills) => {
+killCountEl.textContent = totalKills;
+}, dt);
+gl.bindBuffer(gl.ARRAY_BUFFER, dynPosBuf);
+gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(dyn.vertices), gl.DYNAMIC_DRAW);
+gl.vertexAttribPointer(aPosLoc, 3, gl.FLOAT, false, 0, 0);
+gl.bindBuffer(gl.ARRAY_BUFFER, dynColBuf);
+gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(dyn.colors), gl.DYNAMIC_DRAW);
+gl.vertexAttribPointer(aColLoc, 3, gl.FLOAT, false, 0, 0);
+gl.drawArrays(gl.TRIANGLES, 0, dyn.vertices.length / 3);
+requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
