@@ -163,7 +163,8 @@ function getNearbyDoor() {
     return null;
 }
 function getNearbyItem() {
-    for (const it of roomData.items) {
+    for (const it of (roomData.items || [])) {
+
         if (!it.collected && Math.hypot(px - it.x, pz - it.z) < 3.5) return it;
     }
     return null;
