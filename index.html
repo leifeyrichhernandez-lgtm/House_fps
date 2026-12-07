@@ -4,23 +4,10 @@
     <meta charset="UTF-8">
     <title>Mit 3D Spil</title>
     <style>
-        body { margin: 0; overflow: hidden; font-family: sans-serif; }
-        #instructions {
-            position: absolute; top: 50%; left: 50%;
-            transform: translate(-50%, -50%);
-            background: rgba(0, 0, 0, 0.7); color: white;
-            padding: 20px; border-radius: 10px; text-align: center;
-            cursor: pointer; user-select: none;
-        }
+        body { margin: 0; overflow: hidden; }
     </style>
 </head>
 <body>
-    <div id="instructions">
-        <h2>Klik her for at starte</h2>
-        <p>Brug <b>W, A, S, D</b> eller <b>piletasterne</b> til at gå<br>Brug <b>musen</b> til at kigge rundt<br>Tryk <b>ESC</b> for at pause</p>
-    </div>
-
-    <!-- Henter Three.js 3D-motoren -->
     <script type="importmap">
         {
             "imports": {
@@ -36,9 +23,9 @@
 
         // 1. Opsætning af scene, kamera og grafikmotor
         const scene = new THREE.Scene();
-        scene.background = new THREE.Color(0x87ceeb); // Himmelblå baggrund udenfor
         const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
-        camera.position.y = 1.7; // Øjenhøjde (1.7 meter)
+        camera.position.y = 1.7;
+        camera.rotation.order = 'YXZ'; // Sikrer naturlig hoveddrejning
 
         const renderer = new THREE.WebGLRenderer({ antialias: true });
         renderer.setSize(window.innerWidth, window.innerHeight);
@@ -55,20 +42,16 @@
         const roomSize = 20;
         const wallHeight = 5;
 
-        // Gulv
         const floorGeo = new THREE.PlaneGeometry(roomSize, roomSize);
-        const floorMat = new THREE.MeshStandardMaterial({ color: 0x555555 });
-        const floor = new THREE.Mesh(floorGeo, floorMat);
+        const floor = new THREE.Mesh(floorGeo, new THREE.MeshStandardMaterial({ color: 0x555555 }));
         floor.rotation.x = -Math.PI / 2;
         scene.add(floor);
 
-        // Loft
         const ceiling = new THREE.Mesh(floorGeo, new THREE.MeshStandardMaterial({ color: 0xdddddd }));
         ceiling.rotation.x = Math.PI / 2;
         ceiling.position.y = wallHeight;
         scene.add(ceiling);
 
-        // Vægge
         const wallMat = new THREE.MeshStandardMaterial({ color: 0xcccccc });
         const wallGeo = new THREE.PlaneGeometry(roomSize, wallHeight);
 
@@ -91,14 +74,27 @@
         wallWest.rotation.y = Math.PI / 2;
         scene.add(wallWest);
 
-        // 4. Styring (Mus og tastatur)
+        // 4. Styring uden startmenu
         const controls = new PointerLockControls(camera, document.body);
-        const instructions = document.getElementById('instructions');
+        
+        // Klik hvor som helst for at låse musen (ingen synlig menu)
+        document.body.addEventListener('click', () => {
+            if (!controls.isLocked) controls.lock();
+        });
 
-        instructions.addEventListener('click', () => controls.lock());
-        controls.addEventListener('lock', () => instructions.style.display = 'none');
-        controls.addEventListener('unlock', () => instructions.style.display = 'block');
+        // Mulighed for at kigge rundt ved at trække med musen, før man har klikket
+        let isDragging = false;
+        document.addEventListener('mousedown', () => isDragging = true);
+        document.addEventListener('mouseup', () => isDragging = false);
+        document.addEventListener('mousemove', (e) => {
+            if (!controls.isLocked && isDragging) {
+                camera.rotation.y -= e.movementX * 0.003;
+                camera.rotation.x -= e.movementY * 0.003;
+                camera.rotation.x = Math.max(-Math.PI / 2, Math.min(Math.PI / 2, camera.rotation.x));
+            }
+        });
 
+        // Tastaturstyring (virker med det samme uden klik!)
         const keys = { w: false, a: false, s: false, d: false };
         document.addEventListener('keydown', (e) => {
             if (e.code === 'KeyW' || e.code === 'ArrowUp') keys.w = true;
@@ -113,30 +109,27 @@
             if (e.code === 'KeyD' || e.code === 'ArrowRight') keys.d = false;
         });
 
-        // 5. Spil-loop (Kører 60 gange i sekundet)
+        // 5. Spil-loop
         const clock = new THREE.Clock();
-        const speed = 5.0; // Gå-hastighed
-        const boundary = (roomSize / 2) - 0.5; // Så man ikke går gennem væggene
+        const speed = 5.0;
+        const boundary = (roomSize / 2) - 0.5;
 
         function animate() {
             requestAnimationFrame(animate);
             const delta = clock.getDelta();
 
-            if (controls.isLocked) {
-                if (keys.w) controls.moveForward(speed * delta);
-                if (keys.s) controls.moveForward(-speed * delta);
-                if (keys.d) controls.moveRight(speed * delta);
-                if (keys.a) controls.moveRight(-speed * delta);
+            // Gå rundt (virker nu både med og uden låst mus)
+            if (keys.w) controls.moveForward(speed * delta);
+            if (keys.s) controls.moveForward(-speed * delta);
+            if (keys.d) controls.moveRight(speed * delta);
+            if (keys.a) controls.moveRight(-speed * delta);
 
-                // Hold spilleren inde i rummet
-                camera.position.x = Math.max(-boundary, Math.min(boundary, camera.position.x));
-                camera.position.z = Math.max(-boundary, Math.min(boundary, camera.position.z));
-            }
+            camera.position.x = Math.max(-boundary, Math.min(boundary, camera.position.x));
+            camera.position.z = Math.max(-boundary, Math.min(boundary, camera.position.z));
 
             renderer.render(scene, camera);
         }
 
-        // Tilpas hvis browser-vinduet ændrer størrelse
         window.addEventListener('resize', () => {
             camera.aspect = window.innerWidth / window.innerHeight;
             camera.updateProjectionMatrix();
