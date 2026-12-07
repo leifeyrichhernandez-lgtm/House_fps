@@ -1,98 +1,34 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="da">
 <head>
-    <meta charset="UTF-8">
-    <title>Zombie FPS - Huset</title>
-    <link rel="icon" href="data:,">
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Zombie FPS</title>
     <style>
-        body { margin: 0; overflow: hidden; background: #000; font-family: sans-serif; }
-        canvas { display: block; width: 100vw; height: 100vh; outline: none; }
-        #crosshair {
+        html, body { margin: 0; overflow: hidden; background: #000; }
+        canvas { display: block; }
+        #roomName, #prompt, #hp {
             position: fixed;
-            top: 50%;
-            left: 50%;
-            transform: translate(-50%, -50%);
-            color: rgba(255, 255, 255, 0.9);
-            font-size: 28px;
-            font-family: monospace;
-            font-weight: bold;
-            pointer-events: none;
-            user-select: none;
-            text-shadow: 1px 1px 2px #000;
+            z-index: 10;
+            color: white;
+            font-family: Arial, sans-serif;
         }
-        #prompt {
-            position: fixed;
-            bottom: 18%;
-            left: 50%;
-            transform: translateX(-50%);
-            background: rgba(0, 0, 0, 0.8);
-            color: #fff;
-            padding: 10px 22px;
-            border-radius: 8px;
-            font-size: 16px;
-            pointer-events: none;
-            display: none;
-            border: 1px solid rgba(255,255,255,0.25);
-        }
-        /* Liv-bar nederst til venstre */
-        #hud {
-            position: fixed;
-            bottom: 24px;
-            left: 24px;
-            background: rgba(0, 0, 0, 0.65);
-            padding: 12px 16px;
-            border-radius: 10px;
-            border: 1px solid rgba(255, 255, 255, 0.2);
-            color: #fff;
-            pointer-events: none;
-            user-select: none;
-        }
-        #hpLabel {
-            font-size: 14px;
-            font-weight: bold;
-            margin-bottom: 6px;
-            letter-spacing: 0.5px;
-        }
-        #hpBarBg {
-            width: 220px;
-            height: 18px;
-            background: rgba(255, 255, 255, 0.15);
-            border-radius: 6px;
-            overflow: hidden;
-        }
-        #hpBarFill {
-            width: 100%;
-            height: 100%;
-            background: linear-gradient(90deg, #2ecc71, #27ae60);
-            transition: width 0.2s ease, background 0.2s ease;
-        }
-        #roomTag {
-            position: fixed;
-            top: 20px;
-            left: 24px;
-            background: rgba(0, 0, 0, 0.55);
-            color: #fff;
-            padding: 8px 14px;
-            border-radius: 8px;
-            font-size: 14px;
-            pointer-events: none;
-            user-select: none;
-        }
+        #roomName { top: 20px; left: 20px; font-size: 24px; }
+        #prompt { bottom: 25px; left: 50%; transform: translateX(-50%); }
+        #hp { top: 20px; right: 20px; }
+        #hpBar { width: 220px; height: 18px; margin-top: 6px; background: #222; border: 2px solid white; }
+        #hpBarFill { width: 100%; height: 100%; background: #27ae60; }
     </style>
 </head>
 <body>
-    <div id="crosshair">+</div>
-    <div id="roomTag">Rum: <b id="roomName">Soveværelse</b></div>
-    <div id="prompt">Tryk <b>E</b></div>
-    
-    <div id="hud">
-        <div id="hpLabel">LIV: <span id="hpText">100</span> / 100</div>
-        <div id="hpBarBg"><div id="hpBarFill"></div></div>
+    <canvas id="game"></canvas>
+    <div id="roomName"></div>
+    <div id="prompt"></div>
+    <div id="hp">
+        Liv: <span id="hpText">100</span>
+        <div id="hpBar"><div id="hpBarFill"></div></div>
     </div>
-
-    <canvas id="game" tabindex="0"></canvas>
-
-    <script src="room.js?v=4"></script>
-    <script src="game.js?v=4"></script>
+    <script src="room.js"></script>
+    <script src="game.js"></script>
 </body>
 </html>
