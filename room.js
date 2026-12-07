@@ -1,195 +1,51 @@
-// room.js - Hele huset, døre, våbenskab og genstande rundt på mappet
-
-function addQuad(v, c, p1, p2, p3, p4, r, g, b) {
-    const pts = [p1, p2, p3, p1, p3, p4];
-    for (let p of pts) {
-        v.push(p[0], p[1], p[2]);
-        c.push(r, g, b);
-    }
-}
-
-function addBox(v, c, x1, y1, z1, x2, y2, z2, r, g, b) {
-    addQuad(v, c, [x1,y2,z2], [x2,y2,z2], [x2,y2,z1], [x1,y2,z1], r, g, b);
-    addQuad(v, c, [x1,y1,z1], [x2,y1,z1], [x2,y1,z2], [x1,y1,z2], r*0.55, g*0.55, b*0.55);
-    addQuad(v, c, [x1,y1,z2], [x2,y1,z2], [x2,y2,z2], [x1,y2,z2], r*0.88, g*0.88, b*0.88);
-    addQuad(v, c, [x2,y1,z1], [x1,y1,z1], [x1,y2,z1], [x2,y2,z1], r*0.88, g*0.88, b*0.88);
-    addQuad(v, c, [x2,y1,z2], [x2,y1,z1], [x2,y2,z1], [x2,y2,z2], r*0.75, g*0.75, b*0.75);
-    addQuad(v, c, [x1,y1,z1], [x1,y1,z2], [x1,y2,z2], [x1,y2,z1], r*0.75, g*0.75, b*0.75);
-}
-
-function buildRoom() {
-    const v = [];
-    const c = [];
-    const colliders = [];
-    const doors = [];
-    const H = 6.2;
-
-    // Ting spilleren kan finde rundt omkring i huset
-    const items = [
-        { id: 'vest', name: 'Skudsikker vest', x: -11.5, y: 1.75, z: 29.5, col: [0.22, 0.28, 0.22], collected: false }, // Køkkenbord
-        { id: 'watch', name: 'Guldur', x: 16.5, y: 1.5, z: 42.0, col: [0.95, 0.80, 0.20], collected: false },         // Gæsteværelse
-        { id: 'boots', name: 'Taktiske støvler', x: 14.8, y: 0.95, z: 28.5, col: [0.15, 0.15, 0.18], collected: false } // Stuebord
-    ];
-
-    function addSolid(x1, z1, x2, z2) {
-        colliders.push({ minX: Math.min(x1, x2), maxX: Math.max(x1, x2), minZ: Math.min(z1, z2), maxZ: Math.max(z1, z2) });
-    }
-
-    function addWall(x1, z1, x2, z2, r = 0.91, g = 0.88, b = 0.82) {
-        addBox(v, c, x1, 0, z1, x2, H, z2, r, g, b);
-        addSolid(x1, z1, x2, z2);
-    }
-
-    function addDoorway(name, axis, pos, center, width = 3.6, r = 0.91, g = 0.88, b = 0.82) {
-        const doorH = 4.4, t = 0.35;
-        if (axis === 'z') {
-            addBox(v, c, center - width/2, doorH, pos - t, center + width/2, H, pos + t, r, g, b);
-            addBox(v, c, center - width/2 - 0.15, 0, pos - t - 0.05, center - width/2, doorH + 0.15, pos + t + 0.05, 0.98, 0.98, 0.98);
-            addBox(v, c, center + width/2, 0, pos - t - 0.05, center + width/2 + 0.15, doorH + 0.15, pos + t + 0.05, 0.98, 0.98, 0.98);
-            addBox(v, c, center - width/2 - 0.15, doorH, pos - t - 0.05, center + width/2 + 0.15, doorH + 0.15, pos + t + 0.05, 0.98, 0.98, 0.98);
-        } else {
-            addBox(v, c, pos - t, doorH, center - width/2, pos + t, H, center + width/2, r, g, b);
-            addBox(v, c, pos - t - 0.05, 0, center - width/2 - 0.15, pos + t + 0.05, doorH + 0.15, center - width/2, 0.98, 0.98, 0.98);
-            addBox(v, c, pos - t - 0.05, 0, center + width/2, pos + t + 0.05, doorH + 0.15, center + width/2 + 0.15, 0.98, 0.98, 0.98);
-            addBox(v, c, pos - t - 0.05, doorH, center - width/2 - 0.15, pos + t + 0.05, doorH + 0.15, center + width/2 + 0.15, 0.98, 0.98, 0.98);
-        }
-        doors.push({ name, axis, pos, center, width, height: doorH, open: false, angle: 0 });
-    }
-
-    function addFloorCeiling(x1, z1, x2, z2, fr, fg, fb, tiled = false) {
-        const step = 2.0;
-        for (let x = x1; x < x2; x += step) {
-            if (tiled) {
-                for (let z = z1; z < z2; z += step) {
-                    const s = ((Math.round(x/step) + Math.round(z/step)) % 2 === 0) ? 1.0 : 0.85;
-                    addQuad(v, c, [x,0,z], [Math.min(x+step,x2),0,z], [Math.min(x+step,x2),0,Math.min(z+step,z2)], [x,0,Math.min(z+step,z2)], fr*s, fg*s, fb*s);
-                }
-            } else {
-                const s = (Math.abs(Math.round(x/step)) % 2 === 0) ? 1.0 : 0.92;
-                addQuad(v, c, [x,0,z1], [Math.min(x+step,x2),0,z1], [Math.min(x+step,x2),0,z2], [x,0,z2], fr*s, fg*s, fb*s);
-            }
-        }
-        addQuad(v, c, [x1,H,z2], [x2,H,z2], [x2,H,z1], [x1,H,z1], 0.96, 0.96, 0.94);
-    }
-
-    // 1. SOVEVÆRELSE
-    addFloorCeiling(-20, -20, 20, 20, 0.56, 0.37, 0.21);
-    addWall(-20.5, -20.5, 20.5, -20.0);
-    addWall(-20.5, -20.0, -20.0, 20.0);
-    addWall(20.0, -20.0, 20.5, 20.0);
-    addWall(-20.5, 20.0, -1.8, 20.4);
-    addWall(1.8, 20.0, 20.5, 20.4);
-    addDoorway('Soveværelsesdør', 'z', 20.2, 0, 3.6);
-
-    function addWindow(wx, wz) {
-        addBox(v, c, wx - 2.8, 1.8, wz, wx + 2.8, 5.0, wz + 0.15, 0.98, 0.98, 0.98);
-        addBox(v, c, wx - 2.6, 2.0, wz + 0.05, wx + 2.6, 4.8, wz + 0.16, 0.52, 0.80, 0.98);
-        addBox(v, c, wx - 0.08, 2.0, wz + 0.06, wx + 0.08, 4.8, wz + 0.18, 0.98, 0.98, 0.98);
-        addBox(v, c, wx - 2.6, 3.35, wz + 0.06, wx + 2.6, 3.48, wz + 0.18, 0.98, 0.98, 0.98);
-    }
-    addWindow(-7.5, -19.95);
-    addWindow(7.5, -19.95);
-
-    addBox(v, c, -9.0, 0.01, -7.0, 9.0, 0.03, 7.0, 0.82, 0.68, 0.30);
-    addBox(v, c, -8.5, 0.02, -6.5, 8.5, 0.05, 6.5, 0.62, 0.14, 0.16);
-
-    // Seng
-    addBox(v, c, -19.5, 0, -19.5, -13.0, 0.65, -11.5, 0.35, 0.20, 0.10);
-    addBox(v, c, -19.5, 0, -19.5, -13.0, 2.4, -19.1, 0.35, 0.20, 0.10);
-    addBox(v, c, -19.2, 0.65, -19.0, -13.3, 1.05, -11.8, 0.96, 0.96, 0.96);
-    addBox(v, c, -19.25, 0.68, -16.5, -13.25, 1.12, -11.7, 0.20, 0.40, 0.65);
-    addSolid(-19.5, -19.5, -13.0, -11.5);
-
-    // Klædeskab (Østvæg: Z -9 til -1)
-    addBox(v, c, 17.3, 0, -9, 19.8, 5.2, -1, 0.45, 0.28, 0.14);
-    addBox(v, c, 17.18, 1.0, -4.4, 17.22, 4.6, -1.7, 0.75, 0.88, 0.95);
-    addSolid(17.15, -9.0, 19.8, -1.0);
-
-    // NYT: VÅBENSKAB i soveværelset (Østvæg ved siden af klædeskabet: Z 2 til 7)
-    addBox(v, c, 17.6, 0, 2.0, 19.8, 4.8, 7.0, 0.22, 0.25, 0.28); // Mørkt panserstål
-    addBox(v, c, 17.5, 0.2, 2.3, 17.6, 4.6, 6.7, 0.30, 0.34, 0.38); // Ståldør
-    addBox(v, c, 17.42, 1.2, 2.6, 17.5, 4.2, 6.4, 0.45, 0.65, 0.75); // Panserglas-rude
-    // Synlige våben inde bag glasset
-    addBox(v, c, 17.7, 1.4, 3.2, 18.0, 3.8, 3.4, 0.12, 0.12, 0.12); // Rifle
-    addBox(v, c, 17.7, 1.4, 4.4, 18.0, 3.6, 4.6, 0.35, 0.20, 0.10); // Shotgun
-    addBox(v, c, 17.7, 2.4, 5.5, 18.0, 2.8, 5.9, 0.15, 0.15, 0.15); // Pistol
-    addSolid(17.4, 2.0, 19.8, 7.0);
-
-    // Skrivebord
-    addBox(v, c, -19.5, 1.4, 11.0, -16.0, 1.55, 17.5, 0.42, 0.26, 0.13);
-    addSolid(-19.5, 11.0, -16.0, 17.5);
-
-    // 2. GANG
-    addFloorCeiling(-4, 20, 4, 56, 0.50, 0.33, 0.18);
-    addBox(v, c, -1.6, 0.01, 21.0, 1.6, 0.04, 54.5, 0.60, 0.14, 0.16);
-    addWall(-4.4, 20.0, -4.0, 26.2);
-    addDoorway('Køkkendør', 'x', -4.2, 28.0, 3.6);
-    addWall(-4.4, 29.8, -4.0, 44.2);
-    addDoorway('Toiletdør', 'x', -4.2, 46.0, 3.6);
-    addWall(-4.4, 47.8, -4.0, 56.4);
-    addWall(4.0, 20.0, 4.4, 26.2);
-    addDoorway('Stuedør', 'x', 4.2, 28.0, 3.6);
-    addWall(4.0, 29.8, 4.4, 44.2);
-    addDoorway('Værelsesdør', 'x', 4.2, 46.0, 3.6);
-    addWall(4.0, 47.8, 4.4, 56.4);
-    addWall(-4.4, 56.0, -1.8, 56.4);
-    addDoorway('Entrédør', 'z', 56.2, 0, 3.6);
-    addWall(1.8, 56.0, 4.4, 56.4);
-
-    // 3. KØKKEN
-    addFloorCeiling(-22, 20, -4, 38, 0.85, 0.85, 0.82, true);
-    addWall(-22.4, 20.0, -22.0, 38.4, 0.94, 0.94, 0.90);
-    addWall(-22.4, 38.0, -4.0, 38.4, 0.94, 0.94, 0.90);
-    addBox(v, c, -21.9, 0, 21.0, -19.5, 1.8, 36.0, 0.95, 0.95, 0.95);
-    addBox(v, c, -21.9, 1.8, 21.0, -19.4, 1.95, 36.0, 0.25, 0.25, 0.28);
-    addBox(v, c, -21.9, 0, 20.4, -19.3, 4.5, 22.8, 0.82, 0.85, 0.88);
-    addSolid(-22.0, 20.4, -19.3, 36.0);
-    addBox(v, c, -14.0, 1.5, 27.0, -9.5, 1.65, 32.0, 0.55, 0.35, 0.18);
-    addSolid(-14.0, 27.0, -9.5, 32.0);
-
-    // 4. STUE
-    addFloorCeiling(4, 20, 24, 38, 0.58, 0.39, 0.22);
-    addWall(24.0, 20.0, 24.4, 38.4, 0.92, 0.89, 0.82);
-    addWall(4.0, 38.0, 24.4, 38.4, 0.92, 0.89, 0.82);
-    addBox(v, c, 9.0, 0.01, 24.0, 19.0, 0.04, 34.0, 0.45, 0.48, 0.52);
-    addBox(v, c, 16.5, 0, 23.0, 22.5, 0.9, 25.5, 0.25, 0.28, 0.35);
-    addBox(v, c, 20.0, 0, 25.5, 22.5, 0.9, 32.5, 0.25, 0.28, 0.35);
-    addSolid(16.5, 23.0, 22.5, 32.5);
-    addBox(v, c, 13.5, 0, 26.5, 16.0, 0.85, 30.5, 0.35, 0.20, 0.10);
-    addSolid(13.5, 26.5, 16.0, 30.5);
-    addBox(v, c, 6.0, 0, 26.0, 7.5, 1.1, 32.0, 0.2, 0.2, 0.2);
-    addBox(v, c, 6.4, 1.2, 26.5, 6.7, 3.2, 31.5, 0.08, 0.08, 0.10);
-    addSolid(6.0, 26.0, 7.5, 32.0);
-
-    // 5. TOILET
-    addFloorCeiling(-18, 38, -4, 54, 0.78, 0.86, 0.90, true);
-    addWall(-18.4, 38.0, -18.0, 54.4, 0.88, 0.93, 0.95);
-    addWall(-18.4, 54.0, -4.0, 54.4, 0.88, 0.93, 0.95);
-    addBox(v, c, -17.8, 0, 41.0, -15.5, 0.95, 42.6, 0.98, 0.98, 0.98);
-    addSolid(-17.8, 41.0, -15.5, 42.6);
-    addBox(v, c, -17.8, 0, 48.0, -15.6, 1.65, 51.5, 0.95, 0.95, 0.95);
-    addSolid(-17.8, 48.0, -15.6, 51.5);
-    addBox(v, c, -11.0, 0, 38.5, -5.0, 0.25, 43.0, 0.90, 0.90, 0.92);
-    addSolid(-11.0, 38.5, -5.0, 43.0);
-
-    // 6. VÆRELSE
-    addFloorCeiling(4, 38, 20, 54, 0.56, 0.37, 0.21);
-    addWall(20.0, 38.0, 20.4, 54.4, 0.88, 0.91, 0.86);
-    addWall(4.0, 54.0, 20.4, 54.4, 0.88, 0.91, 0.86);
-    addBox(v, c, 14.0, 0, 47.0, 19.5, 0.9, 53.5, 0.35, 0.20, 0.10);
-    addBox(v, c, 14.2, 0.9, 47.2, 19.3, 1.1, 53.3, 0.25, 0.55, 0.35);
-    addSolid(14.0, 47.0, 19.5, 53.5);
-    addBox(v, c, 15.5, 1.3, 40.0, 18.5, 1.45, 44.5, 0.42, 0.26, 0.13); // Bord til guldur
-    addSolid(15.5, 40.0, 18.5, 44.5);
-
-    // 7. ENTRÉ
+    // 7. ENTRÉ (med åben yderdør ud til det fri!)
     addFloorCeiling(-7, 56, 7, 68, 0.45, 0.45, 0.48, true);
     addWall(-7.4, 56.0, -4.0, 56.4, 0.90, 0.88, 0.84);
     addWall(4.0, 56.0, 7.4, 56.4, 0.90, 0.88, 0.84);
     addWall(-7.4, 56.0, -7.0, 68.4, 0.90, 0.88, 0.84);
     addWall(7.0, 56.0, 7.4, 68.4, 0.90, 0.88, 0.84);
-    addWall(-7.4, 68.0, 7.4, 68.4, 0.90, 0.88, 0.84);
-    addBox(v, c, -2.0, 0, 67.85, 2.0, 4.5, 68.0, 0.25, 0.15, 0.10);
+    // Sydvæg i entréen med interaktiv yderdør ud til haven
+    addWall(-7.4, 68.0, -2.0, 68.4, 0.90, 0.88, 0.84);
+    addWall(2.0, 68.0, 7.4, 68.4, 0.90, 0.88, 0.84);
+    addDoorway('Hoveddør (Udendørs)', 'z', 68.2, 0, 4.0);
+
+    // 8. UDENDØRSVERDEN (5 gange så stor som huset: X: -115 til 115, Z: -45 til 145)
+    const ox1 = -115, ox2 = 115, oz1 = -45, oz2 = 145;
+    // Græsplæne (skiftevis grønne nuancer)
+    const gStep = 10;
+    for (let x = ox1; x < ox2; x += gStep) {
+        for (let z = oz1; z < oz2; z += gStep) {
+            // Spring selve husets gulv-område over så der ikke er z-fighting
+            if (x >= -20 && x < 20 && z >= -20 && z < 68) continue;
+            const s = ((Math.round(x/gStep) + Math.round(z/gStep)) % 2 === 0) ? 1.0 : 0.93;
+            addQuad(v, c, [x,-0.02,z], [x+gStep,-0.02,z], [x+gStep,-0.02,z+gStep], [x,-0.02,z+gStep], 0.22*s, 0.52*s, 0.20*s);
+        }
+    }
+    // Flisegang fra hoveddøren og ud mod vejen
+    addBox(v, c, -2.5, -0.01, 68.2, 2.5, 0.03, 145, 0.62, 0.62, 0.64);
+
+    // Ydermur/hegn rundt om hele grunden (med kollision)
+    addBox(v, c, ox1, 0, oz1, ox2, 3.2, oz1+0.6, 0.45, 0.30, 0.18); addSolid(ox1, oz1, ox2, oz1+0.6);
+    addBox(v, c, ox1, 0, oz2-0.6, ox2, 3.2, oz2, 0.45, 0.30, 0.18); addSolid(ox1, oz2-0.6, ox2, oz2);
+    addBox(v, c, ox1, 0, oz1, ox1+0.6, 3.2, oz2, 0.45, 0.30, 0.18); addSolid(ox1, oz1, ox1+0.6, oz2);
+    addBox(v, c, ox2-0.6, 0, oz1, ox2, 3.2, oz2, 0.45, 0.30, 0.18); addSolid(ox2-0.6, oz1, ox2, oz2);
+
+    // Træer og trækasser til dækning udenfor
+    function addTree(tx, tz) {
+        addBox(v, c, tx-0.6, 0, tz-0.6, tx+0.6, 4.5, tz+0.6, 0.40, 0.25, 0.12); // Stamme
+        addBox(v, c, tx-3.0, 4.5, tz-3.0, tx+3.0, 8.5, tz+3.0, 0.15, 0.42, 0.16); // Krone
+        addBox(v, c, tx-2.0, 8.5, tz-2.0, tx+2.0, 11.0, tz+2.0, 0.18, 0.48, 0.19);
+        addSolid(tx-0.8, tz-0.8, tx+0.8, tz+0.8);
+    }
+    const treeCoords = [[-35,80],[35,85],[-55,110],[50,115],[-75,40],[75,35],[-65,-15],[65,-10],[-25,125],[28,130]];
+    for (const [tx, tz] of treeCoords) addTree(tx, tz);
+
+    // Trækasser og sandsække ude foran huset
+    const crates = [[-12, 82], [14, 86], [-8, 102], [10, 108], [-28, 95], [30, 98]];
+    for (const [cx, cz] of crates) {
+        addBox(v, c, cx-1.5, 0, cz-1.5, cx+1.5, 2.2, cz+1.5, 0.58, 0.40, 0.20);
+        addSolid(cx-1.5, cz-1.5, cx+1.5, cz+1.5);
+    }
 
     return { vertices: v, colors: c, colliders, doors, items };
 }
