@@ -56,7 +56,6 @@ let isAiming = false, isFiring = false, fireCooldown = 0, muzzleFlash = 0;
 let reloadTimer = 0;
 const keys = {};
 
-// Realistiske magasinstørrelser for hvert våben
 const maxAmmo = { none: 0, pistol: 15, shotgun: 8, rifle: 30 };
 const currentAmmo = { none: 0, pistol: 15, shotgun: 8, rifle: 30 };
 
@@ -72,13 +71,9 @@ function updateAmmoHUD() {
     const titles = { pistol: '9MM PISTOL', shotgun: 'HAGLGEVÆR', rifle: 'MASKINGEVÆR' };
     weaponLabelEl.textContent = titles[weapon];
     ammoTextEl.textContent = currentAmmo[weapon] + ' / ' + maxAmmo[weapon];
-    if (reloadTimer > 0) {
-        reloadHintEl.textContent = 'GENLADER...';
-    } else if (currentAmmo[weapon] === 0) {
-        reloadHintEl.textContent = 'TOMT MAGASIN - TRYK [R]';
-    } else {
-        reloadHintEl.textContent = '';
-    }
+    if (reloadTimer > 0) reloadHintEl.textContent = 'GENLADER...';
+    else if (currentAmmo[weapon] === 0) reloadHintEl.textContent = 'TOMT MAGASIN - TRYK [R]';
+    else reloadHintEl.textContent = '';
 }
 
 function startReload() {
@@ -175,10 +170,7 @@ function getNearbyItem() {
 }
 function shootWeapon(py) {
     if (weapon === 'none' || fireCooldown > 0 || reloadTimer > 0) return;
-    if (currentAmmo[weapon] <= 0) {
-        updateAmmoHUD();
-        return;
-    }
+    if (currentAmmo[weapon] <= 0) { updateAmmoHUD(); return; }
 
     currentAmmo[weapon]--;
     updateAmmoHUD();
@@ -212,9 +204,7 @@ window.addEventListener('contextmenu', e => e.preventDefault());
 window.addEventListener('keydown', e => {
     const code = e.code, key = e.key.toLowerCase();
     if (code === 'Escape' && menuOpen && !isDead) { closeMenus(); return; }
-    if ((code === 'KeyR' || key === 'r') && !keys[code] && !menuOpen && !isDead) {
-        startReload();
-    }
+    if ((code === 'KeyR' || key === 'r') && !keys[code] && !menuOpen && !isDead) startReload();
     if ((code === 'KeyE' || key === 'e') && !keys[code] && !isDead) {
         if (menuOpen) { closeMenus(); return; }
         const item = getNearbyItem(), door = getNearbyDoor();
@@ -304,7 +294,6 @@ function loop(now) {
     if (fireCooldown > 0) fireCooldown -= dt;
     if (muzzleFlash > 0) muzzleFlash -= dt;
 
-    // Genladnings-timer
     if (reloadTimer > 0) {
         reloadTimer -= dt;
         if (reloadTimer <= 0) {
