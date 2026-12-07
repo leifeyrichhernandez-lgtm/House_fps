@@ -1,4 +1,4 @@
-**
+
 ```javascript
 const canvas = document.getElementById('game');
 const gl = canvas.getContext('webgl');
