@@ -1,4 +1,3 @@
-```javascript
 const canvas = document.getElementById('game');
 const gl = canvas.getContext('webgl');
 const promptEl = document.getElementById('prompt');
@@ -145,7 +144,6 @@ function updateHP(newHp) {
     }
 }
 updateHP(100);
-
 function getCurrentRoom() {
     if (pz > 68 || pz < -20 || px < -22 || px > 24) return 'Udendørs (Haven)';
     if (pz <= 20) return 'Soveværelse';
@@ -231,6 +229,7 @@ function shootWeapon(py) {
         spawnBullet(px + fx*1.1, py - 0.10 + fy*1.1, pz + fz*1.1, fx, fy, fz, 120, true);
     }
 }
+
 window.addEventListener('contextmenu', e => e.preventDefault());
 window.addEventListener('keydown', e => {
     const code = e.code, key = e.key.toLowerCase();
@@ -273,7 +272,6 @@ window.addEventListener('mousemove', e => {
         pitch = Math.max(-1.55, Math.min(1.55, pitch));
     }
 });
-
 function canMoveTo(nx, nz) {
     const r = 0.55;
     for (const box of roomData.colliders) {
