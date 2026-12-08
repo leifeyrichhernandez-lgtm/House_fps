@@ -230,7 +230,8 @@ function shootWeapon(py) {
         fireCooldown = 1.05;
         spawnBullet(px + fx*1.1, py - 0.10 + fy*1.1, pz + fz*1.1, fx, fy, fz, 120, true);
     }
-}window.addEventListener('contextmenu', e => e.preventDefault());
+}
+window.addEventListener('contextmenu', e => e.preventDefault());
 window.addEventListener('keydown', e => {
     const code = e.code, key = e.key.toLowerCase();
     if (code === 'Escape' && menuOpen && !isDead) { closeMenus(); return; }
