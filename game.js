@@ -1,3 +1,4 @@
+```javascript
 const canvas = document.getElementById('game');
 const gl = canvas.getContext('webgl');
 const promptEl = document.getElementById('prompt');
@@ -56,7 +57,7 @@ let jumpY = 0, jumpVel = 0, isGrounded = true;
 let character = 'mand', weapon = 'none';
 let yaw = 0, pitch = 0, walkCycle = 0, menuOpen = false, isDead = false;
 let isAiming = false, isFiring = false, fireCooldown = 0, muzzleFlash = 0;
-let reloadTimer = 0;
+let reloadTimer = 0, punchTimer = 0, punchHand = 0;
 const keys = {};
 
 const maxAmmo = { none: 0, pistol: 15, shotgun: 8, rifle: 30, sniper: 5 };
@@ -172,8 +173,32 @@ function getNearbyItem() {
     }
     return null;
 }
+
 function shootWeapon(py) {
-    if (weapon === 'none' || fireCooldown > 0 || reloadTimer > 0) return;
+    if (weapon === 'none') {
+        if (punchTimer <= 0) {
+            punchTimer = 0.28;
+            punchHand = 1 - punchHand;
+            const fx = Math.sin(yaw), fz = -Math.cos(yaw);
+            for (let j = enemies.length - 1; j >= 0; j--) {
+                const e = enemies[j];
+                const dx = e.x - px, dz = e.z - pz;
+                const dist = Math.hypot(dx, dz);
+                if (dist < 2.3 && (dx * fx + dz * fz) / dist > 0.5) {
+                    e.hp -= 35;
+                    addSpark(e.x, 1.4, e.z, [0.9, 0.1, 0.1]);
+                    if (e.hp <= 0) {
+                        enemies.splice(j, 1);
+                        kills++;
+                        killCountEl.textContent = kills;
+                    }
+                }
+            }
+        }
+        return;
+    }
+
+    if (fireCooldown > 0 || reloadTimer > 0) return;
     if (currentAmmo[weapon] <= 0) { updateAmmoHUD(); return; }
 
     currentAmmo[weapon]--;
@@ -205,8 +230,7 @@ function shootWeapon(py) {
         fireCooldown = 1.05;
         spawnBullet(px + fx*1.1, py - 0.10 + fy*1.1, pz + fz*1.1, fx, fy, fz, 120, true);
     }
-}
-window.addEventListener('contextmenu', e => e.preventDefault());
+}window.addEventListener('contextmenu', e => e.preventDefault());
 window.addEventListener('keydown', e => {
     const code = e.code, key = e.key.toLowerCase();
     if (code === 'Escape' && menuOpen && !isDead) { closeMenus(); return; }
@@ -305,6 +329,7 @@ function loop(now) {
 
     if (fireCooldown > 0) fireCooldown -= dt;
     if (muzzleFlash > 0) muzzleFlash -= dt;
+    if (punchTimer > 0) punchTimer -= dt;
 
     if (reloadTimer > 0) {
         reloadTimer -= dt;
@@ -386,7 +411,7 @@ function loop(now) {
 
     const swing = isMoving ? Math.sin(walkCycle) * (isSprinting ? 0.34 : 0.24) : 0;
     const dyn = buildDynamicMesh(px, pz, yaw, character, equipped, swing, roomData.doors, roomData.items, dt, jumpY);
-    buildFirstPersonHands(dyn.vertices, dyn.colors, px, cam.py, pz, yaw, pitch, character, walkCycle, isMoving, equipped, weapon, isAiming, muzzleFlash, reloadTimer, isSprinting);
+    buildFirstPersonHands(dyn.vertices, dyn.colors, px, cam.py, pz, yaw, pitch, character, walkCycle, isMoving, equipped, weapon, isAiming, muzzleFlash, reloadTimer, isSprinting, punchTimer, punchHand);
 
     updateCombat(dyn.vertices, dyn.colors, px, cam.py, pz, roomData.colliders, roomData.doors, canMoveTo, (dmg) => {
         const mult = equipped.vest ? 0.5 : 1.0;
