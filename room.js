@@ -263,3 +263,87 @@ function buildRoom() {
 
     return { vertices: v, colors: c, colliders, floors, ladders, doors, items };
 }
+function buildSkyscraperRoom() {
+    const v = [], c = [], colliders = [], doors = [], items = [];
+
+    function addBox(x1, y1, z1, x2, y2, z2, r, g, b) {
+        const pts = [
+            [x1,y1,z1],[x2,y1,z1],[x2,y2,z1],[x1,y2,z1],
+            [x1,y1,z2],[x2,y1,z2],[x2,y2,z2],[x1,y2,z2]
+        ];
+        const faces = [
+            [0,1,2,0,2,3,0.90],[5,4,7,5,7,6,0.90],
+            [4,0,3,4,3,7,0.80],[1,5,6,1,6,2,0.80],
+            [3,2,6,3,6,7,1.00],[4,5,1,4,1,0,0.55]
+        ];
+        for (const [i1,i2,i3,i4,i5,i6,sh] of faces) {
+            for (const p of [pts[i1],pts[i2],pts[i3],pts[i4],pts[i5],pts[i6]]) {
+                v.push(p[0], p[1], p[2]);
+                c.push(r*sh, g*sh, b*sh);
+            }
+        }
+    }
+
+    function addSolid(x1, y1, z1, x2, y2, z2, r, g, b) {
+        addBox(x1, y1, z1, x2, y2, z2, r, g, b);
+        colliders.push({ minX: Math.min(x1,x2), maxX: Math.max(x1,x2), minY: Math.min(y1,y2), maxY: Math.max(y1,y2), minZ: Math.min(z1,z2), maxZ: Math.max(z1,z2) });
+    }
+
+    // Gulv (mørkt kontortæppe) & Loft med lyspaneler
+    addBox(-22, -0.2, -22, 22, 0.0, 22, 0.22, 0.25, 0.30);
+    addBox(-22, 5.2, -22, 22, 5.5, 22, 0.88, 0.90, 0.92);
+    for (let x = -14; x <= 14; x += 14) {
+        for (let z = -14; z <= 14; z += 14) {
+            addBox(x - 2.5, 5.15, z - 1.2, x + 2.5, 5.20, z + 1.2, 1.0, 0.98, 0.90);
+        }
+    }
+
+    // Bagvæg (Z = -22) med elevatordør i midten (x = -2.2 til 2.2)
+    addSolid(-22, 0, -22.5, -2.2, 5.2, -22, 0.78, 0.80, 0.83);
+    addSolid( 2.2, 0, -22.5,  22,  5.2, -22, 0.78, 0.80, 0.83);
+    addSolid(-2.2, 3.2, -22.5, 2.2, 5.2, -22, 0.78, 0.80, 0.83);
+    doors.push({ axis: 'z', pos: -22.1, center: 0, width: 4.4, height: 3.2, open: false, angle: 0, name: 'Elevatordør' });
+
+    // Venstre væg (X = -22) med Lægeskab
+    addSolid(-22.5, 0, -22, -22, 5.2, 22, 0.75, 0.78, 0.81);
+    // Lægeskab ved X = -21.7, Z = 0
+    addSolid(-22.0, 1.2, -1.0, -21.5, 2.6, 1.0, 0.96, 0.97, 0.98);
+    addBox(-21.49, 1.78, -0.45, -21.46, 2.02, 0.45, 0.90, 0.12, 0.12); // Rødt kors vandret
+    addBox(-21.49, 1.45, -0.12, -21.46, 2.35, 0.12, 0.90, 0.12, 0.12); // Rødt kors lodret
+
+    // Højre væg (X = 22) & Frontvæg (Z = 22) med store panoramavinduer!
+    // Brystning op til 1.0m, stolper mellem vinduerne, og overligger over 3.6m
+    addSolid(22, 0, -22, 22.5, 1.0, 22, 0.30, 0.33, 0.38);
+    addSolid(22, 3.6, -22, 22.5, 5.2, 22, 0.30, 0.33, 0.38);
+    for (let z = -22; z <= 22; z += 11) {
+        addSolid(22, 1.0, z - 0.5, 22.5, 3.6, z + 0.5, 0.25, 0.28, 0.32);
+    }
+
+    addSolid(-22, 0, 22, 22.5, 1.0, 22.5, 0.30, 0.33, 0.38);
+    addSolid(-22, 3.6, 22, 22.5, 5.2, 22.5, 0.30, 0.33, 0.38);
+    for (let x = -22; x <= 22; x += 11) {
+        addSolid(x - 0.5, 1.0, 22, x + 0.5, 3.6, 22.5, 0.25, 0.28, 0.32);
+    }
+
+    // Skyskrabere udenfor vinduerne (by-skyline!)
+    const towers = [
+        [45, -25, 16, 45, 18], [52, 10, 18, 60, 20], [42, 42, 15, 35, 16],
+        [-15, 48, 18, 55, 16], [12, 54, 20, 65, 18], [-38, 38, 16, 40, 16]
+    ];
+    for (const [tx, tz, tw, th, td] of towers) {
+        addBox(tx, -40, tz, tx + tw, th, tz + td, 0.28, 0.34, 0.44);
+        addBox(tx + 1, th, tz + 1, tx + tw - 1, th + 3, tz + td - 1, 0.40, 0.46, 0.56);
+    }
+
+    // Kontormøbler (skriveborde, stole og mødebord som dækning)
+    const desks = [[-11, -10], [11, -10], [-11, 8], [11, 8]];
+    for (const [dx, dz] of desks) {
+        addSolid(dx - 2.4, 0.0, dz - 1.1, dx + 2.4, 0.85, dz + 1.1, 0.52, 0.34, 0.20);
+        addBox(dx - 0.6, 0.85, dz - 0.2, dx + 0.6, 1.45, dz - 0.1, 0.10, 0.10, 0.12); // Skærm
+        addBox(dx - 0.5, 0.90, dz - 0.09, dx + 0.5, 1.40, dz - 0.08, 0.20, 0.55, 0.85); // Skærmbillede
+    }
+    // Stort mødebord i midten
+    addSolid(-3.5, 0.0, -2.0, 3.5, 0.85, 4.0, 0.35, 0.24, 0.16);
+
+    return { vertices: v, colors: c, colliders, doors, items };
+}
