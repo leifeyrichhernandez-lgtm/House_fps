@@ -42,35 +42,30 @@ function buildDynamicMesh(px, pz, yaw, character, equipped, swing, doors = [], i
     if (isMale) pushRotatedBox(v, c, px, pz, yaw, 0.05, 0.44 + liftR*0.5, -0.11 - swing*0.7, 0.18, 0.54 + liftR*0.5, -0.08 - swing*0.7, ...kneeCol);
     pushRotatedBox(v, c, px, pz, yaw, 0.04, 0.48 + liftR*0.5, -0.10 - swing*0.4, 0.19, 0.82 + jumpY, 0.10 - swing*0.4, ...legCol);
 
-    // 2. Synlig mave & overkrop (når man kigger ned!)
+    // 2. Synlig mave & overkrop (eller tydelig kjole for kvinde)
     if (isMale) {
         const shirtCol = [0.22, 0.32, 0.46];
         const absCol   = [0.19, 0.28, 0.41];
-        pushRotatedBox(v, c, px, pz, yaw, -0.21, 0.80 + jumpY, -0.13, 0.21, 0.87 + jumpY, 0.13, 0.11, 0.10, 0.09); // Bælte
-        pushRotatedBox(v, c, px, pz, yaw, -0.20, 0.87 + jumpY, -0.135, 0.20, 1.18 + jumpY, 0.12, ...shirtCol); // Mave
-        pushRotatedBox(v, c, px, pz, yaw, -0.14, 0.90 + jumpY, -0.15, -0.02, 1.14 + jumpY, -0.13, ...absCol); // Mavemuskel V
-        pushRotatedBox(v, c, px, pz, yaw,  0.02, 0.90 + jumpY, -0.15,  0.14, 1.14 + jumpY, -0.13, ...absCol); // Mavemuskel H
-        pushRotatedBox(v, c, px, pz, yaw, -0.24, 1.18 + jumpY, -0.15, 0.24, 1.46 + jumpY, 0.13, ...shirtCol); // Brystkasse
+        pushRotatedBox(v, c, px, pz, yaw, -0.21, 0.80 + jumpY, -0.13, 0.21, 0.87 + jumpY, 0.13, 0.11, 0.10, 0.09);
+        pushRotatedBox(v, c, px, pz, yaw, -0.20, 0.87 + jumpY, -0.135, 0.20, 1.18 + jumpY, 0.12, ...shirtCol);
+        pushRotatedBox(v, c, px, pz, yaw, -0.14, 0.90 + jumpY, -0.15, -0.02, 1.14 + jumpY, -0.13, ...absCol);
+        pushRotatedBox(v, c, px, pz, yaw,  0.02, 0.90 + jumpY, -0.15,  0.14, 1.14 + jumpY, -0.13, ...absCol);
+        pushRotatedBox(v, c, px, pz, yaw, -0.24, 1.18 + jumpY, -0.15, 0.24, 1.46 + jumpY, 0.13, ...shirtCol);
     } else {
-        // Kvindens tydelige kjole (talje, nederdel med folder og overdel)
         const dressMain  = [0.76, 0.18, 0.34];
         const dressShade = [0.62, 0.13, 0.26];
         const beltCol    = [0.16, 0.12, 0.14];
         const flare = Math.abs(swing) * 0.12;
 
-        // Kjole-skørt i 3 lag der breder sig ud nedad
         pushRotatedBox(v, c, px, pz, yaw, -0.28 - flare, 0.44 + jumpY, -0.22 - flare, 0.28 + flare, 0.62 + jumpY, 0.20 + flare, ...dressMain);
         pushRotatedBox(v, c, px, pz, yaw, -0.24 - flare*0.5, 0.62 + jumpY, -0.18 - flare*0.5, 0.24 + flare*0.5, 0.78 + jumpY, 0.16 + flare*0.5, ...dressShade);
         pushRotatedBox(v, c, px, pz, yaw, -0.20, 0.78 + jumpY, -0.14, 0.20, 0.90 + jumpY, 0.13, ...dressMain);
-        // Kjole-folder foran så man tydeligt ser kjolen når man kigger ned
         pushRotatedBox(v, c, px, pz, yaw, -0.16, 0.45 + jumpY, -0.24 - flare, -0.07, 0.80 + jumpY, -0.15, ...dressShade);
         pushRotatedBox(v, c, px, pz, yaw,  0.07, 0.45 + jumpY, -0.24 - flare,  0.16, 0.80 + jumpY, -0.15, ...dressShade);
-        // Taljebælte & overdel
         pushRotatedBox(v, c, px, pz, yaw, -0.19, 0.88 + jumpY, -0.145, 0.19, 0.94 + jumpY, 0.135, ...beltCol);
         pushRotatedBox(v, c, px, pz, yaw, -0.21, 0.94 + jumpY, -0.14, 0.21, 1.36 + jumpY, 0.12, ...dressMain);
     }
 
-    // Skudsikker vest på maven hvis den er taget på!
     if (equipped.vest) {
         pushRotatedBox(v, c, px, pz, yaw, -0.23, 0.92 + jumpY, -0.175, 0.23, 1.38 + jumpY, 0.16, 0.16, 0.20, 0.18);
         pushRotatedBox(v, c, px, pz, yaw, -0.18, 0.95 + jumpY, -0.195, -0.05, 1.12 + jumpY, -0.17, 0.11, 0.14, 0.12);
@@ -150,50 +145,37 @@ function buildFirstPersonHands(v, c, px, py, pz, yaw, pitch, character, walkCycl
         }
     }
 
-    // Tegner en detaljeret muskuløs arm + hånd med 5 individuelle fingre!
     function drawMuscularArm(side, x, y, z, roll, wPitch, curledFingers = false) {
-        const s = side; // -1 for venstre, +1 for højre
+        const s = side;
         const mScale = isMale ? 1.0 : 0.78;
 
-        // Kort ærme ved skulderen + skuldermuskel (Deltoid)
         addViewBox(x - 0.065*mScale, y - 0.06*mScale, z + 0.36, x + 0.065*mScale, y + 0.06*mScale, z + 0.56, ...sleeve, roll, wPitch);
         addViewBox(x - 0.060*mScale, y - 0.055*mScale, z + 0.28, x + 0.060*mScale, y + 0.055*mScale, z + 0.38, ...muscleHi, roll, wPitch);
 
-        // Overarm med tydelig Biceps (top) og Triceps (bund)
         addViewBox(x - 0.048*mScale, y - 0.045*mScale, z + 0.16, x + 0.048*mScale, y + 0.042*mScale, z + 0.30, ...skin, roll, wPitch);
-        addViewBox(x - 0.036*mScale, y + 0.032*mScale, z + 0.19, x + 0.036*mScale, y + 0.062*mScale, z + 0.29, ...muscleHi, roll, wPitch); // Biceps-top
-        addViewBox(x - 0.035*mScale, y - 0.058*mScale, z + 0.18, x + 0.035*mScale, y - 0.035*mScale, z + 0.28, ...muscleSh, roll, wPitch); // Triceps
+        addViewBox(x - 0.036*mScale, y + 0.032*mScale, z + 0.19, x + 0.036*mScale, y + 0.062*mScale, z + 0.29, ...muscleHi, roll, wPitch);
+        addViewBox(x - 0.035*mScale, y - 0.058*mScale, z + 0.18, x + 0.035*mScale, y - 0.035*mScale, z + 0.28, ...muscleSh, roll, wPitch);
 
-        // Underarm med muskelkontur & åre-skygge
         addViewBox(x - 0.044*mScale, y - 0.040*mScale, z + 0.02, x + 0.044*mScale, y + 0.040*mScale, z + 0.17, ...skin, roll, wPitch);
         addViewBox(x - 0.048*mScale, y + 0.010*mScale, z + 0.07, x + 0.048*mScale, y + 0.046*mScale, z + 0.16, ...muscleHi, roll, wPitch);
         addViewBox(x - 0.010, y + 0.038*mScale, z + 0.04, x + 0.010, y + 0.043*mScale, z + 0.15, ...muscleSh, roll, wPitch);
 
-        // Guldur på venstre håndled
         if (s === -1 && equipped.watch) {
             addViewBox(x - 0.048*mScale, y - 0.044*mScale, z + 0.03, x + 0.048*mScale, y + 0.044*mScale, z + 0.065, 0.95, 0.78, 0.20, roll, wPitch);
         }
 
-        // Håndflade / Taktisk handske
         addViewBox(x - 0.042, y - 0.025, z - 0.06, x + 0.042, y + 0.025, z + 0.02, ...glove, roll, wPitch);
 
-        // 5 individuelle fingre på hver hånd (10 fingre i alt!)
         const fTipY = curledFingers ? -0.042 : -0.015;
-        const fTipZ = curledFingers ? -0.075 : -0.125;
-
-        // Tommelfinger (sidder indad mod midten)
         const tx = x - s * 0.048;
         addViewBox(tx - 0.011, y - 0.012, z - 0.055, tx + 0.011, y + 0.012, z - 0.005, ...skin, roll, wPitch);
 
-        // 4 fingre side om side (pege-, lange-, ring- og lillefinger)
         const fingerOffsets = [-0.031, -0.011, 0.009, 0.028];
         const fingerLengths = [0.055, 0.065, 0.060, 0.046];
         for (let i = 0; i < 4; i++) {
             const fx = x + fingerOffsets[i];
             const flen = fingerLengths[i];
-            // Første fingerled
             addViewBox(fx - 0.0075, y - 0.012, z - 0.06 - flen * 0.55, fx + 0.0075, y + 0.012, z - 0.055, ...skin, roll, wPitch);
-            // Yderste fingerled (bøjet hvis man holder våben / knytter næve)
             addViewBox(fx - 0.007, y + fTipY, z - 0.06 - flen + (curledFingers ? 0.025 : 0), fx + 0.007, y + 0.006, z - 0.06 - flen * 0.50, ...muscleHi, roll, wPitch);
         }
     }
@@ -203,7 +185,6 @@ function buildFirstPersonHands(v, c, px, py, pz, yaw, pitch, character, walkCycl
     const armSwing = isMoving ? Math.sin(walkCycle) * 0.075 * sprintMul : 0;
     const bobY = (isMoving ? Math.abs(Math.sin(walkCycle)) * (isAiming ? 0.003 : 0.015 * sprintMul) : 0) + idleBreath;
 
-    // Uden våben: Naturlig armsving + Knyttede næver & Bokseslag ved venstreklik!
     if (weapon === 'none') {
         const punchWave = punchTimer > 0 ? Math.sin((punchTimer / 0.28) * Math.PI) : 0;
         const leftPunchZ  = (punchHand === 0) ? -punchWave * 0.42 : 0;
@@ -220,7 +201,6 @@ function buildFirstPersonHands(v, c, px, py, pz, yaw, pitch, character, walkCycl
         return;
     }
 
-    // Med våben: Begge hænder holder fast om våbnet med bøjede fingre
     const bobX = isMoving ? Math.cos(walkCycle) * (isAiming ? 0.003 : 0.014 * sprintMul) : 0;
     const roll = isSprinting ? 0.55 : (relPhase * 0.48);
     const wPitch = isSprinting ? -0.25 : (relPhase * 0.42);
@@ -228,7 +208,6 @@ function buildFirstPersonHands(v, c, px, py, pz, yaw, pitch, character, walkCycl
     const ay = isAiming ? -0.135 : (isSprinting ? -0.26 : -0.21);
     const az = isAiming ? -0.40 : -0.50;
 
-    // Højre hånd på aftrækkeren + venstre støttehånd på forskæftet/magasinet
     drawMuscularArm(1, ax + 0.01 + bobX, ay - 0.05 - bobY, az + 0.02, roll, wPitch, true);
 
     const lxOff = reloadTimer > 0 ? (-0.03 + relPhase * 0.05) : (weapon === 'pistol' ? -0.03 : -0.08);
@@ -253,13 +232,13 @@ function buildFirstPersonHands(v, c, px, py, pz, yaw, pitch, character, walkCycl
         addViewBox(ax - 0.015 + bobX, ay - 0.018 - bobY, az - 0.68, ax + 0.015 + bobX, ay + 0.008 - bobY, az - 0.22, 0.18, 0.18, 0.20, roll, wPitch);
         addViewBox(ax - 0.028 + bobX, ay - 0.032 - bobY, az - 0.52, ax + 0.028 + bobX, ay + 0.012 - bobY, az - 0.32, 0.42, 0.22, 0.11, roll, wPitch);
         addViewBox(ax - 0.005 + bobX, ay + 0.042 - bobY, az - 0.72, ax + 0.005 + bobX, ay + 0.056 - bobY, az - 0.70, 0.95, 0.3, 0.1, roll, wPitch);
-if (muzzleFlash > 0) addViewBox(ax - 0.12 + bobX, ay - 0.06 - bobY, az - 0.90, ax + 0.12 + bobX, ay + 0.12 - bobY, az - 0.74, 1.0, 0.85, 0.2, roll, wPitch);
-} else if (weapon === 'rifle') {
-addViewBox(ax - 0.026 + bobX, ay - 0.04 - bobY, az + 0.02, ax + 0.026 + bobX, ay + 0.025 - bobY, az + 0.24, 0.16, 0.16, 0.18, roll, wPitch);
-addViewBox(ax - 0.028 + bobX, ay - 0.03 - bobY, az - 0.24, ax + 0.028 + bobX, ay + 0.038 - bobY, az + 0.02, 0.22, 0.23, 0.25, roll, wPitch);
-addViewBox(ax - 0.024 + bobX, ay - 0.02 - bobY, az - 0.52, ax + 0.024 + bobX, ay + 0.032 - bobY, az - 0.24, 0.14, 0.14, 0.16, roll, wPitch);
-addViewBox(ax - 0.012 + bobX, ay + 0.002 - bobY, az - 0.70, ax + 0.012 + bobX, ay + 0.024 - bobY, az - 0.52, 0.09, 0.09, 0.10, roll, wPitch);
-addViewBox(ax - 0.016 + bobX, ay - 0.002 - bobY, az - 0.75, ax + 0.016 + bobX, ay + 0.028 - bobY, az - 0.70, 0.18, 0.18, 0.20, roll, wPitch);
+        if (muzzleFlash > 0) addViewBox(ax - 0.12 + bobX, ay - 0.06 - bobY, az - 0.90, ax + 0.12 + bobX, ay + 0.12 - bobY, az - 0.74, 1.0, 0.85, 0.2, roll, wPitch);
+    } else if (weapon === 'rifle') {
+        addViewBox(ax - 0.026 + bobX, ay - 0.04 - bobY, az + 0.02, ax + 0.026 + bobX, ay + 0.025 - bobY, az + 0.24, 0.16, 0.16, 0.18, roll, wPitch);
+        addViewBox(ax - 0.028 + bobX, ay - 0.03 - bobY, az - 0.24, ax + 0.028 + bobX, ay + 0.038 - bobY, az + 0.02, 0.22, 0.23, 0.25, roll, wPitch);
+        addViewBox(ax - 0.024 + bobX, ay - 0.02 - bobY, az - 0.52, ax + 0.024 + bobX, ay + 0.032 - bobY, az - 0.24, 0.14, 0.14, 0.16, roll, wPitch);
+        addViewBox(ax - 0.012 + bobX, ay + 0.002 - bobY, az - 0.70, ax + 0.012 + bobX, ay + 0.024 - bobY, az - 0.52, 0.09, 0.09, 0.10, roll, wPitch);
+        addViewBox(ax - 0.016 + bobX, ay - 0.002 - bobY, az - 0.75, ax + 0.016 + bobX, ay + 0.028 - bobY, az - 0.70, 0.18, 0.18, 0.20, roll, wPitch);
 addViewBox(ax - 0.022 + bobX, ay + 0.038 - bobY, az - 0.18, ax + 0.022 + bobX, ay + 0.048 - bobY, az - 0.06, 0.10, 0.10, 0.11, roll, wPitch);
 addViewBox(ax - 0.022 + bobX, ay + 0.048 - bobY, az - 0.16, ax - 0.016 + bobX, ay + 0.075 - bobY, az - 0.08, 0.10, 0.10, 0.11, roll, wPitch);
 addViewBox(ax + 0.016 + bobX, ay + 0.048 - bobY, az - 0.16, ax + 0.022 + bobX, ay + 0.075 - bobY, az - 0.08, 0.10, 0.10, 0.11, roll, wPitch);
