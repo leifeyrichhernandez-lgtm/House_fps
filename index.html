@@ -1,109 +1,645 @@
 <!DOCTYPE html>
 <html lang="da">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>3D Action Spil</title>
-    <style>
-        body, html { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #111; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; user-select: none; }
-        canvas { display: block; width: 100%; height: 100%; outline: none; }
-        #crosshair { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); color: rgba(255,255,255,0.85); font-size: 24px; font-weight: bold; pointer-events: none; text-shadow: 0 0 4px #000; z-index: 3; }
-        #sniperScope { display: none; position: fixed; inset: 0; pointer-events: none; background: radial-gradient(circle, transparent 28%, rgba(0,0,0,0.97) 31%); z-index: 4; }
-        #hudTopLeft { position: fixed; top: 16px; left: 16px; color: #fff; background: rgba(0,0,0,0.55); padding: 10px 16px; border-radius: 8px; font-size: 16px; pointer-events: none; z-index: 5; }
-        #hudBottomLeft { position: fixed; bottom: 20px; left: 20px; color: #fff; background: rgba(0,0,0,0.6); padding: 12px 18px; border-radius: 8px; width: 230px; pointer-events: none; z-index: 5; }
-        #hpBarBg { width: 100%; height: 14px; background: #333; border-radius: 7px; overflow: hidden; margin-top: 6px; }
-        #hpBarFill { width: 100%; height: 100%; background: #22c55e; transition: width 0.15s ease; }
-        #ammoHud { display: none; position: fixed; bottom: 20px; right: 20px; color: #fff; background: rgba(0,0,0,0.65); padding: 12px 20px; border-radius: 8px; text-align: right; pointer-events: none; z-index: 5; }
-        #weaponLabel { font-size: 13px; color: #fbbf24; font-weight: bold; letter-spacing: 1px; }
-        #ammoText { font-size: 26px; font-weight: bold; margin-top: 2px; }
-        #reloadHint { font-size: 13px; color: #f87171; font-weight: bold; margin-top: 4px; }
-        #prompt { display: none; position: fixed; bottom: 110px; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,0.78); color: #fff; padding: 10px 22px; border-radius: 20px; font-size: 17px; border: 1px solid rgba(255,255,255,0.25); pointer-events: none; z-index: 6; }
-        .menu { display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); background: rgba(18,22,30,0.96); color: #fff; padding: 26px 32px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.2); box-shadow: 0 12px 40px rgba(0,0,0,0.75); min-width: 330px; z-index: 10; }
-        .menu h2 { margin-top: 0; margin-bottom: 14px; font-size: 22px; }
-        .menu button { display: block; width: 100%; padding: 11px 14px; margin: 8px 0; background: #2b3445; color: #fff; border: 1px solid rgba(255,255,255,0.15); border-radius: 6px; font-size: 15px; cursor: pointer; text-align: left; }
-        .menu button:hover:not(:disabled) { background: #3d4a63; }
-        .menu button.active { background: #2563eb; border-color: #60a5fa; font-weight: bold; }
-        .menu button:disabled { opacity: 0.45; cursor: not-allowed; }
-        .menu .close-btn { margin-top: 16px; background: #991b1b; text-align: center; }
-        .menu .close-btn:hover { background: #b91c1c; }
-    </style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bane 1 &amp; 2</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #11161d;
+      color: #eef2f7;
+      font-family: system-ui, sans-serif;
+      display: grid;
+      place-items: center;
+      min-height: 100vh;
+      overflow: hidden;
+    }
+    .wrap { position: relative; }
+    canvas {
+      display: block;
+      border: 3px solid #2d3748;
+      border-radius: 8px;
+      background: #1e2530;
+    }
+    .hud {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      right: 10px;
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      pointer-events: none;
+      font-size: 14px;
+      font-weight: 600;
+    }
+    .pill {
+      background: rgba(15, 20, 28, 0.82);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      padding: 6px 10px;
+      border-radius: 6px;
+    }
+  </style>
 </head>
 <body>
-    <canvas id="game" tabindex="0"></canvas>
-    <div id="crosshair">+</div>
-    <div id="sniperScope">
-        <div style="position:absolute; top:50%; left:0; right:0; height:2px; background:rgba(0,0,0,0.85);"></div>
-        <div style="position:absolute; left:50%; top:0; bottom:0; width:2px; background:rgba(0,0,0,0.85);"></div>
-        <div style="position:absolute; top:50%; left:50%; width:6px; height:6px; background:red; border-radius:50%; transform:translate(-50%,-50%);"></div>
+  <div class="wrap">
+    <canvas id="game" width="960" height="600"></canvas>
+    <div class="hud">
+      <div class="pill" id="hudLeft">Bane 1 | Assasin | HP: 100/100</div>
+      <div class="pill" id="hudMid">Kills: 0/20</div>
+      <div class="pill" id="hudRight">WASD: gå | Klik: angrib | E: brug | Q: dash</div>
     </div>
+  </div>
 
-    <div id="hudTopLeft">
-        <div>Rum: <b id="roomName">Soveværelse</b></div>
-        <div style="margin-top:4px;">Klasse: <b id="classLabel" style="color:#60a5fa;">Assassin</b></div>
-        <div style="margin-top:4px;">Kills: <b id="killCount" style="color:#f87171;">0</b> / 20</div>
-    </div>
+  <script>
+    const canvas = document.getElementById('game');
+    const ctx = canvas.getContext('2d');
+    const hudLeft = document.getElementById('hudLeft');
+    const hudMid = document.getElementById('hudMid');
+    const hudRight = document.getElementById('hudRight');
 
-    <div id="hudBottomLeft">
-        <div>LIV: <b id="hpText">100</b> / <b id="maxHpText">100</b></div>
-        <div id="hpBarBg"><div id="hpBarFill"></div></div>
-        <div id="classPerk" style="font-size:12px; color:#cbd5e1; margin-top:6px;">Q: Dash</div>
-    </div>
+    const KILLS_FOR_LEVEL_2 = 20;
 
-    <div id="ammoHud">
-        <div id="weaponLabel">KNIV</div>
-        <div id="ammoText">NÆRKAMP</div>
-        <div id="reloadHint"></div>
-    </div>
+    const CLASS_ORDER = ['assasin', 'tanky', 'medic'];
+    const CLASSES = {
+      assasin: {
+        name: 'Assasin',
+        maxHp: 100,
+        speed: 265,
+        damage: 34,
+        range: 62,
+        weapon: 'knife',
+        attackCooldown: 0.28,
+        canDash: true,
+        healAmount: 0,
+        healEvery: 0,
+        color: '#2dd4bf'
+      },
+      tanky: {
+        name: 'Tanky',
+        maxHp: 200,
+        speed: 145,
+        damage: 12,
+        range: 360,
+        weapon: 'pistol',
+        attackCooldown: 0.42,
+        canDash: false,
+        healAmount: 0,
+        healEvery: 0,
+        color: '#60a5fa'
+      },
+      medic: {
+        name: 'Medic',
+        maxHp: 100,
+        speed: 220,
+        damage: 20,
+        range: 380,
+        weapon: 'pistol',
+        attackCooldown: 0.34,
+        canDash: false,
+        healAmount: 5,
+        healEvery: 5,
+        color: '#4ade80'
+      }
+    };
 
-    <div id="prompt"></div>
+    const house = { x: 70, y: 70, w: 540, h: 460 };
+    const wardrobe = { x: 96, y: 98, w: 56, h: 86, radius: 95 };
+    const fridge = { x: 96, y: 422, w: 62, h: 82, radius: 95, open: false, takenSnack: false };
+    const toiletRoom = { x: 420, y: 86, w: 174, h: 158 };
 
-    <div id="startMenu" class="menu" style="display:block;">
-        <h2>Vælg karakter</h2>
-        <button id="clsAssassin" class="active" onclick="selectPlayerClass('assassin')">Assassin — Dash på [Q], starter med kniv</button>
-        <button id="clsTanky" onclick="selectPlayerClass('tanky')">Tanky — 200 liv, langsom og lav skade</button>
-        <button id="clsMedic" onclick="selectPlayerClass('medic')">Medic — Healer +5 HP hver 5. sekund</button>
-        <button onclick="startGame()" style="margin-top:16px; background:#16a34a; font-weight:bold; text-align:center;">Click</button>
-    </div>
+    const walls = [
+      { x: 70, y: 70, w: 540, h: 16 },
+      { x: 70, y: 514, w: 540, h: 16 },
+      { x: 70, y: 70, w: 16, h: 460 },
+      { x: 594, y: 70, w: 16, h: 175 },
+      { x: 594, y: 355, w: 16, h: 175 },
+      { x: 420, y: 86, w: 14, h: 92 },
+      { x: 420, y: 232, w: 174, h: 14 }
+    ];
 
-    <div id="wardrobeMenu" class="menu">
-        <h2>Character Customization</h2>
-        <div style="display:flex; gap:8px;">
-            <button id="btnMand" class="active" onclick="setCharacter('mand')" style="text-align:center;">Mand</button>
-            <button id="btnKvinde" onclick="setCharacter('kvinde')" style="text-align:center;">Kvinde</button>
-        </div>
-        <hr style="border-color:rgba(255,255,255,0.15); margin:14px 0;">
-        <button id="btnVest" disabled onclick="toggleEquip('vest')">Skudsikker vest (Ikke fundet i huset)</button>
-        <button id="btnWatch" disabled onclick="toggleEquip('watch')">Guldur (Ikke fundet i huset)</button>
-        <button id="btnBoots" disabled onclick="toggleEquip('boots')">Taktiske støvler (Ikke fundet i huset)</button>
-        <button class="close-btn" onclick="closeMenus()">Luk [E / ESC]</button>
-    </div>
+    const keys = new Set();
+    const mouse = { x: 480, y: 300 };
 
-    <div id="gunCabinetMenu" class="menu">
-        <h2>Våbenskab</h2>
-        <button id="wepNone" onclick="setWeapon('none')">Ingen våben (Næver)</button>
-        <button id="wepKnife" onclick="setWeapon('knife')">Taktisk kniv</button>
-        <button id="wepPistol" onclick="setWeapon('pistol')">9mm Pistol</button>
-        <button id="wepShotgun" onclick="setWeapon('shotgun')">Haglgevær</button>
-        <button id="wepRifle" onclick="setWeapon('rifle')">M4 Karabin</button>
-        <button id="wepSniper" onclick="setWeapon('sniper')">Snigskytteriffel (Sniper)</button>
-        <button class="close-btn" onclick="closeMenus()">Luk [E / ESC]</button>
-    </div>
+    const state = {
+      level: 1,
+      kills: 0,
+      gameOver: false,
+      spawnTimer: 0,
+      bannerText: '',
+      bannerTimer: 0,
+      bullets: [],
+      enemyBullets: [],
+      slashes: [],
+      enemies: []
+    };
 
-    <div id="gameOverMenu" class="menu" style="text-align:center;">
-        <h2 style="color:#ef4444;">DU DØDE!</h2>
-        <p>Du nåede at nedkæmpe <b id="finalKills">0</b> terrorister.</p>
-        <button onclick="location.reload()" style="background:#2563eb; font-weight:bold; text-align:center;">Spil igen</button>
-    </div>
+    const player = {
+      x: 240,
+      y: 290,
+      r: 16,
+      angle: 0,
+      classId: 'assasin',
+      hp: 100,
+      maxHp: 100,
+      speed: 265,
+      damage: 34,
+      range: 62,
+      weapon: 'knife',
+      attackCooldown: 0,
+      dashTimer: 0,
+      dashCooldown: 0,
+      healTimer: 0
+    };
 
-    <div id="levelClearMenu" class="menu" style="text-align:center;">
-        <h2 style="color:#4ade80;">BANE 1 KLARET!</h2>
-        <p>Du besejrede Minibossen! Klar til næste mission i skyskraberen?</p>
-        <button onclick="startNextLevel()" style="background:#16a34a; font-weight:bold; text-align:center;">Næste bane: Skyskraber-kontor</button>
-    </div>
+    function showBanner(text, duration = 2.2) {
+      state.bannerText = text;
+      state.bannerTimer = duration;
+    }
 
-    <script src="room.js?v=30"></script>
-    <script src="player.js?v=30"></script>
-    <script src="enemies.js?v=30"></script>
-    <script src="game.js?v=30"></script>
-</body>
-</html>
+    function applyClass(classId, keepHpRatio = true) {
+      const c = CLASSES[classId];
+      const ratio = player.maxHp ? player.hp / player.maxHp : 1;
+      player.classId = classId;
+      player.maxHp = c.maxHp;
+      player.hp = keepHpRatio ? Math.max(1, Math.round(c.maxHp * ratio)) : c.maxHp;
+      player.speed = c.speed;
+      player.damage = c.damage;
+      player.range = c.range;
+      player.weapon = c.weapon;
+      player.healTimer = 0;
+    }
+
+    function nextClassId() {
+      const i = CLASS_ORDER.indexOf(player.classId);
+      return CLASS_ORDER[(i + 1) % CLASS_ORDER.length];
+    }
+
+    function isNearRect(px, py, rect) {
+      const cx = rect.x + rect.w / 2;
+      const cy = rect.y + rect.h / 2;
+      return Math.hypot(px - cx, py - cy) <= rect.radius;
+    }
+
+    function resolveWallCollisions(ent) {
+      ent.x = Math.max(ent.r + 6, Math.min(canvas.width - ent.r - 6, ent.x));
+      ent.y = Math.max(ent.r + 48, Math.min(canvas.height - ent.r - 6, ent.y));
+
+      for (const w of walls) {
+        const nearestX = Math.max(w.x, Math.min(ent.x, w.x + w.w));
+        const nearestY = Math.max(w.y, Math.min(ent.y, w.y + w.h));
+        const dx = ent.x - nearestX;
+        const dy = ent.y - nearestY;
+        const dist = Math.hypot(dx, dy);
+        if (dist < ent.r) {
+          if (dist === 0) {
+            ent.y -= ent.r;
+          } else {
+            const push = ent.r - dist;
+            ent.x += (dx / dist) * push;
+            ent.y += (dy / dist) * push;
+          }
+        }
+      }
+    }
+
+    function pointHitsWall(x, y) {
+      return walls.some((w) => x >= w.x && x <= w.x + w.w && y >= w.y && y <= w.y + w.h);
+    }
+
+    function spawnEnemy() {
+      const spots = [
+        { x: 900, y: 120 },
+        { x: 910, y: 300 },
+        { x: 900, y: 500 },
+        { x: 760, y: 95 },
+        { x: 760, y: 540 }
+      ];
+      const spot = spots[Math.floor(Math.random() * spots.length)];
+      const hardBoost = state.level === 2 ? 1.25 : 1;
+
+      state.enemies.push({
+        x: spot.x + (Math.random() * 24 - 12),
+        y: spot.y + (Math.random() * 24 - 12),
+        r: 15,
+        hp: Math.round(72 * hardBoost),
+        maxHp: Math.round(72 * hardBoost),
+        speed: Math.round((118 + Math.random() * 24) * hardBoost),
+        shootTimer: 0.65 + Math.random() * 0.55,
+        touchCooldown: 0
+      });
+    }
+
+    function resetGame() {
+      state.level = 1;
+      state.kills = 0;
+      state.gameOver = false;
+      state.spawnTimer = 0.2;
+      state.bullets = [];
+      state.enemyBullets = [];
+      state.slashes = [];
+      state.enemies = [];
+      fridge.open = false;
+      fridge.takenSnack = false;
+      player.x = 240;
+      player.y = 290;
+      player.dashTimer = 0;
+      player.dashCooldown = 0;
+      player.attackCooldown = 0;
+      applyClass('assasin', false);
+      for (let i = 0; i < 5; i++) spawnEnemy();
+      showBanner('Bane 1: Dræb 20 terrorister');
+    }
+
+    function attack() {
+      if (state.gameOver || player.attackCooldown > 0) return;
+      const c = CLASSES[player.classId];
+      player.attackCooldown = c.attackCooldown;
+
+      if (c.weapon === 'knife') {
+        state.slashes.push({
+          x: player.x,
+          y: player.y,
+          angle: player.angle,
+          range: c.range,
+          life: 0.14
+        });
+
+        for (const enemy of state.enemies) {
+          const dx = enemy.x - player.x;
+          const dy = enemy.y - player.y;
+          const dist = Math.hypot(dx, dy);
+          if (dist <= c.range + enemy.r) {
+            const diff = Math.atan2(Math.sin(Math.atan2(dy, dx) - player.angle), Math.cos(Math.atan2(dy, dx) - player.angle));
+            if (Math.abs(diff) <= 0.95) {
+              enemy.hp -= c.damage;
+            }
+          }
+        }
+      } else {
+        state.bullets.push({
+          x: player.x + Math.cos(player.angle) * 20,
+          y: player.y + Math.sin(player.angle) * 20,
+          vx: Math.cos(player.angle) * 620,
+          vy: Math.sin(player.angle) * 620,
+          damage: c.damage,
+          life: 0.9
+        });
+      }
+    }
+
+    window.addEventListener('keydown', (e) => {
+      keys.add(e.code);
+      if (e.repeat) return;
+
+      if (state.gameOver && e.code === 'KeyR') {
+        resetGame();
+        return;
+      }
+
+      if (e.code === 'KeyE') {
+        if (isNearRect(player.x, player.y, wardrobe)) {
+          const next = nextClassId();
+          applyClass(next, true);
+          showBanner(`Skiftede til ${CLASSES[next].name}`);
+        } else if (isNearRect(player.x, player.y, fridge)) {
+          fridge.open = !fridge.open;
+          if (fridge.open && !fridge.takenSnack) {
+            fridge.takenSnack = true;
+            player.hp = Math.min(player.maxHp, player.hp + 25);
+            showBanner('Køleskab åbnet: +25 HP');
+          }
+        }
+      }
+
+      if (e.code === 'KeyQ' && CLASSES[player.classId].canDash && player.dashCooldown <= 0) {
+        player.dashTimer = 0.16;
+        player.dashCooldown = 1.25;
+      }
+    });
+
+    window.addEventListener('keyup', (e) => {
+      keys.delete(e.code);
+    });
+
+    canvas.addEventListener('mousemove', (e) => {
+      const rect = canvas.getBoundingClientRect();
+      mouse.x = e.clientX - rect.left;
+      mouse.y = e.clientY - rect.top;
+    });
+
+    canvas.addEventListener('mousedown', () => {
+      attack();
+    });
+
+    function update(dt) {
+      if (state.bannerTimer > 0) state.bannerTimer = Math.max(0, state.bannerTimer - dt);
+      if (state.gameOver) return;
+
+      player.attackCooldown = Math.max(0, player.attackCooldown - dt);
+      player.dashCooldown = Math.max(0, player.dashCooldown - dt);
+      player.dashTimer = Math.max(0, player.dashTimer - dt);
+
+      const c = CLASSES[player.classId];
+      if (c.healAmount > 0) {
+        player.healTimer += dt;
+        if (player.healTimer >= c.healEvery) {
+          player.healTimer -= c.healEvery;
+          player.hp = Math.min(player.maxHp, player.hp + c.healAmount);
+        }
+      }
+
+      let mx = 0;
+      let my = 0;
+if (keys.has('KeyW') || keys.has('ArrowUp')) my -= 1;
+if (keys.has('KeyS') || keys.has('ArrowDown')) my += 1;
+if (keys.has('KeyA') || keys.has('ArrowLeft')) mx -= 1;
+if (keys.has('KeyD') || keys.has('ArrowRight')) mx += 1;
+const len = Math.hypot(mx, my);
+if (len > 0) {
+mx /= len;
+my /= len;
+} else if (player.dashTimer > 0) {
+mx = Math.cos(player.angle);
+my = Math.sin(player.angle);
+}
+const activeSpeed = player.dashTimer > 0 ? 740 : player.speed;
+player.x += mx * activeSpeed * dt;
+player.y += my * activeSpeed * dt;
+resolveWallCollisions(player);
+player.angle = Math.atan2(mouse.y - player.y, mouse.x - player.x);
+const maxActiveEnemies = state.level === 1 ? 8 : 11;
+state.spawnTimer -= dt;
+if (state.spawnTimer <= 0 && state.enemies.length < maxActiveEnemies) {
+spawnEnemy();
+state.spawnTimer = state.level === 1 ? 1.15 : 0.85;
+}
+for (const b of state.bullets) {
+b.x += b.vx * dt;
+b.y += b.vy * dt;
+b.life -= dt;
+if (pointHitsWall(b.x, b.y)) b.life = 0;
+for (const e of state.enemies) {
+if (b.life > 0 && Math.hypot(b.x - e.x, b.y - e.y) <= e.r + 4) {
+e.hp -= b.damage;
+b.life = 0;
+}
+}
+}
+state.bullets = state.bullets.filter((b) => b.life > 0);
+for (const s of state.slashes) s.life -= dt;
+state.slashes = state.slashes.filter((s) => s.life > 0);
+for (const e of state.enemies) {
+const dx = player.x - e.x;
+const dy = player.y - e.y;
+const dist = Math.hypot(dx, dy) || 1;
+if (dist > 110) {
+e.x += (dx / dist) * e.speed * dt;
+e.y += (dy / dist) * e.speed * dt;
+resolveWallCollisions(e);
+}
+e.touchCooldown = Math.max(0, e.touchCooldown - dt);
+if (dist <= e.r + player.r + 3 && e.touchCooldown <= 0) {
+player.hp -= state.level === 1 ? 14 : 18;
+e.touchCooldown = 0.65;
+}
+e.shootTimer -= dt;
+if (e.shootTimer <= 0 && dist < 520) {
+const speed = state.level === 1 ? 330 : 390;
+state.enemyBullets.push({
+x: e.x,
+y: e.y,
+vx: (dx / dist) * speed,
+vy: (dy / dist) * speed,
+damage: state.level === 1 ? 11 : 15,
+life: 1.7
+});
+e.shootTimer = state.level === 1 ? 1.2 : 0.95;
+}
+}
+const alive = [];
+for (const e of state.enemies) {
+if (e.hp <= 0) {
+state.kills += 1;
+} else {
+alive.push(e);
+}
+}
+state.enemies = alive;
+if (state.level === 1 && state.kills >= KILLS_FOR_LEVEL_2) {
+state.level = 2;
+state.enemyBullets = [];
+showBanner('BANE 2 LÅST OP!', 3);
+}
+for (const eb of state.enemyBullets) {
+eb.x += eb.vx * dt;
+eb.y += eb.vy * dt;
+eb.life -= dt;
+if (pointHitsWall(eb.x, eb.y)) eb.life = 0;
+if (eb.life > 0 && Math.hypot(eb.x - player.x, eb.y - player.y) <= player.r + 4) {
+player.hp -= eb.damage;
+eb.life = 0;
+}
+}
+state.enemyBullets = state.enemyBullets.filter((eb) => eb.life > 0);
+if (player.hp <= 0) {
+player.hp = 0;
+state.gameOver = true;
+}
+hudLeft.textContent = Bane ${state.level} | ${c.name} | HP: ${player.hp}/${player.maxHp};
+hudMid.textContent = state.level === 1 ? Kills: ${state.kills}/${KILLS_FOR_LEVEL_2} : Kills: ${state.kills};
+hudRight.textContent = c.canDash
+? 'WASD: gå | Klik: kniv | Q: dash | E: brug'
+: 'WASD: gå | Klik: skyd | E: brug';
+}
+function drawLevel1House() {
+ctx.fillStyle = '#2d3b2f';
+ctx.fillRect(0, 0, canvas.width, canvas.height);
+ctx.fillStyle = '#d8ccb8';
+ctx.fillRect(house.x, house.y, house.w, house.h);
+ctx.strokeStyle = 'rgba(90, 75, 58, 0.14)';
+ctx.lineWidth = 1;
+for (let y = house.y + 28; y < house.y + house.h; y += 28) {
+ctx.beginPath();
+ctx.moveTo(house.x, y);
+ctx.lineTo(house.x + house.w, y);
+ctx.stroke();
+}
+// Fast hvid tagkant (ingen farveskift eller flimmer)
+ctx.fillStyle = '#ffffff';
+ctx.fillRect(house.x - 10, house.y - 10, house.w + 20, 14);
+ctx.fillRect(house.x - 10, house.y + house.h - 4, house.w + 20, 14);
+ctx.fillRect(house.x - 10, house.y - 10, 14, house.h + 20);
+// Tydeligt toilet med fliser, kumme, cisterne og håndvask
+ctx.fillStyle = '#dbeafe';
+ctx.fillRect(toiletRoom.x, toiletRoom.y, toiletRoom.w, toiletRoom.h);
+ctx.strokeStyle = 'rgba(37, 99, 235, 0.2)';
+for (let tx = toiletRoom.x; tx < toiletRoom.x + toiletRoom.w; tx += 22) {
+ctx.beginPath();
+ctx.moveTo(tx, toiletRoom.y);
+ctx.lineTo(tx, toiletRoom.y + toiletRoom.h);
+ctx.stroke();
+}
+for (let ty = toiletRoom.y; ty < toiletRoom.y + toiletRoom.h; ty += 22) {
+ctx.beginPath();
+ctx.moveTo(toiletRoom.x, ty);
+ctx.lineTo(toiletRoom.x + toiletRoom.w, ty);
+ctx.stroke();
+}
+ctx.fillStyle = '#ffffff';
+ctx.strokeStyle = '#64748b';
+ctx.lineWidth = 2;
+ctx.fillRect(548, 114, 34, 22);
+ctx.strokeRect(548, 114, 34, 22);
+ctx.beginPath();
+ctx.ellipse(534, 125, 18, 13, 0, 0, Math.PI * 2);
+ctx.fill();
+ctx.stroke();
+ctx.fillStyle = '#93c5fd';
+ctx.beginPath();
+ctx.ellipse(532, 125, 10, 7, 0, 0, Math.PI * 2);
+ctx.fill();
+ctx.fillStyle = '#f8fafc';
+ctx.fillRect(548, 178, 32, 42);
+ctx.strokeRect(548, 178, 32, 42);
+ctx.fillStyle = '#1e3a8a';
+ctx.font = 'bold 13px system-ui, sans-serif';
+ctx.fillText('TOILET', 452, 114);
+// Klædeskab
+ctx.fillStyle = '#5c3a21';
+ctx.fillRect(wardrobe.x, wardrobe.y, wardrobe.w, wardrobe.h);
+ctx.strokeStyle = '#2e1b0e';
+ctx.lineWidth = 2;
+ctx.strokeRect(wardrobe.x, wardrobe.y, wardrobe.w, wardrobe.h);
+ctx.beginPath();
+ctx.moveTo(wardrobe.x + wardrobe.w / 2, wardrobe.y);
+ctx.lineTo(wardrobe.x + wardrobe.w / 2, wardrobe.y + wardrobe.h);
+ctx.stroke();
+ctx.fillStyle = '#facc15';
+ctx.fillRect(wardrobe.x + wardrobe.w / 2 - 6, wardrobe.y + 38, 3, 10);
+ctx.fillRect(wardrobe.x + wardrobe.w / 2 + 3, wardrobe.y + 38, 3, 10);
+ctx.fillStyle = '#1f2937';
+ctx.font = 'bold 11px system-ui, sans-serif';
+ctx.fillText('KLÆDESKAB', wardrobe.x - 4, wardrobe.y - 6);
+// Køleskab (kan åbnes)
+ctx.fillStyle = '#e2e8f0';
+ctx.fillRect(fridge.x, fridge.y, fridge.w, fridge.h);
+ctx.strokeStyle = '#475569';
+ctx.lineWidth = 2;
+ctx.strokeRect(fridge.x, fridge.y, fridge.w, fridge.h);
+if (fridge.open) {
+ctx.fillStyle = '#fef08a';
+ctx.fillRect(fridge.x + 8, fridge.y + 8, fridge.w - 16, fridge.h - 16);
+ctx.fillStyle = '#ef4444';
+ctx.fillRect(fridge.x + 16, fridge.y + 18, 14, 14);
+ctx.fillStyle = '#22c55e';
+ctx.fillRect(fridge.x + 34, fridge.y + 42, 14, 18);
+ctx.fillStyle = '#cbd5e1';
+ctx.fillRect(fridge.x + fridge.w, fridge.y + 6, 36, 8);
+} else {
+ctx.fillStyle = '#64748b';
+ctx.fillRect(fridge.x + fridge.w - 10, fridge.y + 20, 4, 24);
+}
+ctx.fillStyle = '#1f2937';
+ctx.font = 'bold 11px system-ui, sans-serif';
+ctx.fillText('KØLESKAB', fridge.x, fridge.y - 6);
+ctx.fillStyle = '#475569';
+for (const w of walls) {
+ctx.fillRect(w.x, w.y, w.w, w.h);
+}
+}
+function drawLevel2Arena() {
+ctx.fillStyle = '#262934';
+ctx.fillRect(0, 0, canvas.width, canvas.height);
+ctx.fillStyle = '#ffffff';
+ctx.font = 'bold 16px system-ui, sans-serif';
+ctx.fillText('BANE 2', 20, 74);
+}
+function drawPrompt(x, y, text) {
+ctx.font = 'bold 13px system-ui, sans-serif';
+const w = ctx.measureText(text).width + 16;
+ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+ctx.fillRect(x - w / 2, y - 28, w, 24);
+ctx.fillStyle = '#f8fafc';
+ctx.fillText(text, x - w / 2 + 8, y - 12);
+}
+function draw() {
+if (state.level === 1) drawLevel1House();
+else drawLevel2Arena();
+for (const s of state.slashes) {
+ctx.strokeStyle = 'rgba(45, 212, 191, 0.85)';
+ctx.lineWidth = 6;
+ctx.beginPath();
+ctx.arc(s.x, s.y, s.range * 0.72, s.angle - 0.8, s.angle + 0.8);
+ctx.stroke();
+}
+ctx.fillStyle = '#fde047';
+for (const b of state.bullets) {
+ctx.beginPath();
+ctx.arc(b.x, b.y, 4, 0, Math.PI * 2);
+ctx.fill();
+}
+ctx.fillStyle = '#fb7185';
+for (const eb of state.enemyBullets) {
+ctx.beginPath();
+ctx.arc(eb.x, eb.y, 4.5, 0, Math.PI * 2);
+ctx.fill();
+}
+for (const e of state.enemies) {
+ctx.fillStyle = '#dc2626';
+ctx.beginPath();
+ctx.arc(e.x, e.y, e.r, 0, Math.PI * 2);
+ctx.fill();
+const ratio = Math.max(0, e.hp / e.maxHp);
+ctx.fillStyle = '#111827';
+ctx.fillRect(e.x - 16, e.y - 24, 32, 5);
+ctx.fillStyle = '#ef4444';
+ctx.fillRect(e.x - 16, e.y - 24, 32 * ratio, 5);
+}
+const c = CLASSES[player.classId];
+ctx.fillStyle = c.color;
+ctx.beginPath();
+ctx.arc(player.x, player.y, player.r, 0, Math.PI * 2);
+ctx.fill();
+ctx.strokeStyle = '#f8fafc';
+ctx.lineWidth = 4;
+ctx.beginPath();
+ctx.moveTo(player.x, player.y);
+ctx.lineTo(
+player.x + Math.cos(player.angle) * (c.weapon === 'knife' ? 28 : 22),
+player.y + Math.sin(player.angle) * (c.weapon === 'knife' ? 28 : 22)
+);
+ctx.stroke();
+if (state.level === 1) {
+if (isNearRect(player.x, player.y, wardrobe)) {
+drawPrompt(wardrobe.x + wardrobe.w / 2, wardrobe.y, [E] Skift til ${CLASSES[nextClassId()].name});
+} else if (isNearRect(player.x, player.y, fridge)) {
+drawPrompt(fridge.x + fridge.w / 2, fridge.y, fridge.open ? '[E] Luk køleskab' : '[E] Åbn køleskab');
+}
+}
+if (state.bannerTimer > 0) {
+drawPrompt(canvas.width / 2, 92, state.bannerText);
+}
+if (state.gameOver) {
+ctx.fillStyle = 'rgba(0, 0, 0, 0.72)';
+ctx.fillRect(0, 0, canvas.width, canvas.height);
+ctx.fillStyle = '#ffffff';
+ctx.font = 'bold 34px system-ui, sans-serif';
+ctx.fillText('Du døde', canvas.width / 2 - 66, canvas.height / 2 - 10);
+ctx.font = '18px system-ui, sans-serif';
+ctx.fillText('Tryk R for at starte forfra', canvas.width / 2 - 108, canvas.height / 2 + 28);
+}
+}
+let last = performance.now();
+function loop(now) {
+const dt = Math.min(0.05, (now - last) / 1000);
+last = now;
+update(dt);
+draw();
+requestAnimationFrame(loop);
+}
+resetGame();
+requestAnimationFrame(loop);
+
+
