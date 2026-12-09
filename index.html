@@ -61,7 +61,7 @@
             background: rgba(0, 0, 0, 0.6);
             padding: 12px 18px;
             border-radius: 8px;
-            width: 220px;
+            width: 230px;
             pointer-events: none;
             z-index: 5;
         }
@@ -78,6 +78,11 @@
             height: 100%;
             background: #22c55e;
             transition: width 0.15s ease;
+        }
+        #classStatus {
+            margin-top: 6px;
+            font-size: 12px;
+            color: #93c5fd;
         }
         #ammoHud {
             display: none;
@@ -136,7 +141,7 @@
             border-radius: 12px;
             border: 1px solid rgba(255, 255, 255, 0.2);
             box-shadow: 0 12px 40px rgba(0, 0, 0, 0.75);
-            min-width: 310px;
+            min-width: 330px;
             z-index: 10;
         }
         .menu h2 {
@@ -156,6 +161,7 @@
             font-size: 15px;
             cursor: pointer;
             transition: background 0.15s;
+            text-align: left;
         }
         .menu button:hover:not(:disabled) {
             background: #3d4a63;
@@ -172,9 +178,17 @@
         .menu .close-btn {
             margin-top: 16px;
             background: #991b1b;
+            text-align: center;
         }
         .menu .close-btn:hover {
             background: #b91c1c;
+        }
+        .class-desc {
+            display: block;
+            font-size: 12px;
+            font-weight: normal;
+            color: #cbd5e1;
+            margin-top: 2px;
         }
     </style>
 </head>
@@ -189,27 +203,46 @@
 
     <div id="hudTopLeft">
         <div>Rum: <b id="roomName">Soveværelse</b></div>
-        <div style="margin-top:4px;">Kills: <b id="killCount" style="color:#f87171;">0</b> / 30</div>
+        <div style="margin-top:4px;">Klasse: <b id="classNameHud" style="color:#93c5fd;">Assassin</b></div>
+        <div style="margin-top:4px;">Kills: <b id="killCount" style="color:#f87171;">0</b> / 20</div>
     </div>
 
     <div id="hudBottomLeft">
-        <div>LIV: <b id="hpText">100</b> / 100</div>
+        <div>LIV: <b id="hpText">100</b> / <b id="maxHpText">100</b></div>
         <div id="hpBarBg"><div id="hpBarFill"></div></div>
+        <div id="classStatus">Q: Dash klar</div>
     </div>
 
     <div id="ammoHud">
-        <div id="weaponLabel">9MM PISTOL</div>
-        <div id="ammoText">15 / 15</div>
+        <div id="weaponLabel">KNIV</div>
+        <div id="ammoText">NÆRKAMP</div>
         <div id="reloadHint"></div>
     </div>
 
     <div id="prompt"></div>
 
+    <div id="startMenu" class="menu" style="display:block;">
+        <h2>Vælg karakter</h2>
+        <button id="clsAssassin" class="active" onclick="selectPlayerClass('assassin')">
+            Assassin
+            <span class="class-desc">Dash på Q · starter med kniv</span>
+        </button>
+        <button id="clsTanky" onclick="selectPlayerClass('tanky')">
+            Tanky
+            <span class="class-desc">Dobbelt liv (200 HP) · meget langsom · skader lidt</span>
+        </button>
+        <button id="clsMedic" onclick="selectPlayerClass('medic')">
+            Medic
+            <span class="class-desc">Healer 5 HP hvert 5. sekund</span>
+        </button>
+        <button onclick="startGame()" style="margin-top:16px; background:#16a34a; font-weight:bold; text-align:center;">Click</button>
+    </div>
+
     <div id="wardrobeMenu" class="menu">
         <h2>Character Customization</h2>
         <div style="display:flex; gap:8px;">
-            <button id="btnMand" class="active" onclick="setCharacter('mand')">Mand</button>
-            <button id="btnKvinde" onclick="setCharacter('kvinde')">Kvinde</button>
+            <button id="btnMand" class="active" style="text-align:center;" onclick="setCharacter('mand')">Mand</button>
+            <button id="btnKvinde" style="text-align:center;" onclick="setCharacter('kvinde')">Kvinde</button>
         </div>
         <hr style="border-color:rgba(255,255,255,0.15); margin:14px 0;">
         <button id="btnVest" disabled onclick="toggleEquip('vest')">Skudsikker vest (Ikke fundet i huset)</button>
@@ -220,7 +253,8 @@
 
     <div id="gunCabinetMenu" class="menu">
         <h2>Våbenskab</h2>
-        <button id="wepNone" class="active" onclick="setWeapon('none')">Ingen våben (Næver)</button>
+        <button id="wepNone" onclick="setWeapon('none')">Ingen våben (Næver)</button>
+        <button id="wepKnife" class="active" onclick="setWeapon('knife')">Kniv</button>
         <button id="wepPistol" onclick="setWeapon('pistol')">9mm Pistol</button>
         <button id="wepShotgun" onclick="setWeapon('shotgun')">Haglgevær</button>
         <button id="wepRifle" onclick="setWeapon('rifle')">M4 Karabin</button>
@@ -231,18 +265,18 @@
     <div id="gameOverMenu" class="menu" style="text-align:center;">
         <h2 style="color:#ef4444;">DU DØDE!</h2>
         <p>Du nåede at nedkæmpe <b id="finalKills">0</b> terrorister.</p>
-        <button onclick="location.reload()" style="background:#2563eb; font-weight:bold;">Spil igen</button>
+        <button onclick="location.reload()" style="background:#2563eb; font-weight:bold; text-align:center;">Spil igen</button>
     </div>
 
     <div id="levelClearMenu" class="menu" style="text-align:center;">
         <h2 style="color:#4ade80;">BANE 1 KLARET!</h2>
         <p>Du besejrede Minibossen! Klar til næste mission i skyskraberen?</p>
-        <button onclick="startNextLevel()" style="background:#16a34a; font-weight:bold;">Næste bane: Skyskraber-kontor</button>
+        <button onclick="startNextLevel()" style="background:#16a34a; font-weight:bold; text-align:center;">Næste bane: Skyskraber-kontor</button>
     </div>
 
-    <script src="room.js?v=28"></script>
-    <script src="player.js?v=28"></script>
-    <script src="enemies.js?v=28"></script>
-    <script src="game.js?v=28"></script>
+    <script src="room.js?v=29"></script>
+    <script src="player.js?v=29"></script>
+    <script src="enemies.js?v=29"></script>
+    <script src="game.js?v=29"></script>
 </body>
 </html>
