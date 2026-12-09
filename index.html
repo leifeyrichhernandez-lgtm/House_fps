@@ -5,191 +5,27 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>3D Action Spil</title>
     <style>
-        body, html {
-            margin: 0;
-            padding: 0;
-            width: 100%;
-            height: 100%;
-            overflow: hidden;
-            background: #111;
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            user-select: none;
-        }
-        canvas {
-            display: block;
-            width: 100%;
-            height: 100%;
-            outline: none;
-        }
-        #crosshair {
-            position: fixed;
-            top: 50%;
-            left: 50%;
-            transform: translate(-50%, -50%);
-            color: rgba(255, 255, 255, 0.85);
-            font-size: 24px;
-            font-weight: bold;
-            pointer-events: none;
-            text-shadow: 0 0 4px #000;
-            z-index: 3;
-        }
-        #sniperScope {
-            display: none;
-            position: fixed;
-            inset: 0;
-            pointer-events: none;
-            background: radial-gradient(circle, transparent 28%, rgba(0,0,0,0.97) 31%);
-            z-index: 4;
-        }
-        #hudTopLeft {
-            position: fixed;
-            top: 16px;
-            left: 16px;
-            color: #fff;
-            background: rgba(0, 0, 0, 0.55);
-            padding: 10px 16px;
-            border-radius: 8px;
-            font-size: 16px;
-            pointer-events: none;
-            z-index: 5;
-        }
-        #hudBottomLeft {
-            position: fixed;
-            bottom: 20px;
-            left: 20px;
-            color: #fff;
-            background: rgba(0, 0, 0, 0.6);
-            padding: 12px 18px;
-            border-radius: 8px;
-            width: 230px;
-            pointer-events: none;
-            z-index: 5;
-        }
-        #hpBarBg {
-            width: 100%;
-            height: 14px;
-            background: #333;
-            border-radius: 7px;
-            overflow: hidden;
-            margin-top: 6px;
-        }
-        #hpBarFill {
-            width: 100%;
-            height: 100%;
-            background: #22c55e;
-            transition: width 0.15s ease;
-        }
-        #classStatus {
-            margin-top: 6px;
-            font-size: 12px;
-            color: #93c5fd;
-        }
-        #ammoHud {
-            display: none;
-            position: fixed;
-            bottom: 20px;
-            right: 20px;
-            color: #fff;
-            background: rgba(0, 0, 0, 0.65);
-            padding: 12px 20px;
-            border-radius: 8px;
-            text-align: right;
-            pointer-events: none;
-            z-index: 5;
-        }
-        #weaponLabel {
-            font-size: 13px;
-            color: #fbbf24;
-            font-weight: bold;
-            letter-spacing: 1px;
-        }
-        #ammoText {
-            font-size: 26px;
-            font-weight: bold;
-            margin-top: 2px;
-        }
-        #reloadHint {
-            font-size: 13px;
-            color: #f87171;
-            font-weight: bold;
-            margin-top: 4px;
-        }
-        #prompt {
-            display: none;
-            position: fixed;
-            bottom: 110px;
-            left: 50%;
-            transform: translateX(-50%);
-            background: rgba(0, 0, 0, 0.78);
-            color: #fff;
-            padding: 10px 22px;
-            border-radius: 20px;
-            font-size: 17px;
-            border: 1px solid rgba(255,255,255,0.25);
-            pointer-events: none;
-            z-index: 6;
-        }
-        .menu {
-            display: none;
-            position: fixed;
-            top: 50%;
-            left: 50%;
-            transform: translate(-50%, -50%);
-            background: rgba(18, 22, 30, 0.96);
-            color: #fff;
-            padding: 26px 32px;
-            border-radius: 12px;
-            border: 1px solid rgba(255, 255, 255, 0.2);
-            box-shadow: 0 12px 40px rgba(0, 0, 0, 0.75);
-            min-width: 330px;
-            z-index: 10;
-        }
-        .menu h2 {
-            margin-top: 0;
-            margin-bottom: 14px;
-            font-size: 22px;
-        }
-        .menu button {
-            display: block;
-            width: 100%;
-            padding: 11px 14px;
-            margin: 8px 0;
-            background: #2b3445;
-            color: #fff;
-            border: 1px solid rgba(255, 255, 255, 0.15);
-            border-radius: 6px;
-            font-size: 15px;
-            cursor: pointer;
-            transition: background 0.15s;
-            text-align: left;
-        }
-        .menu button:hover:not(:disabled) {
-            background: #3d4a63;
-        }
-        .menu button.active {
-            background: #2563eb;
-            border-color: #60a5fa;
-            font-weight: bold;
-        }
-        .menu button:disabled {
-            opacity: 0.45;
-            cursor: not-allowed;
-        }
-        .menu .close-btn {
-            margin-top: 16px;
-            background: #991b1b;
-            text-align: center;
-        }
-        .menu .close-btn:hover {
-            background: #b91c1c;
-        }
-        .class-desc {
-            display: block;
-            font-size: 12px;
-            font-weight: normal;
-            color: #cbd5e1;
-            margin-top: 2px;
-        }
+        body, html { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #111; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; user-select: none; }
+        canvas { display: block; width: 100%; height: 100%; outline: none; }
+        #crosshair { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); color: rgba(255,255,255,0.85); font-size: 24px; font-weight: bold; pointer-events: none; text-shadow: 0 0 4px #000; z-index: 3; }
+        #sniperScope { display: none; position: fixed; inset: 0; pointer-events: none; background: radial-gradient(circle, transparent 28%, rgba(0,0,0,0.97) 31%); z-index: 4; }
+        #hudTopLeft { position: fixed; top: 16px; left: 16px; color: #fff; background: rgba(0,0,0,0.55); padding: 10px 16px; border-radius: 8px; font-size: 16px; pointer-events: none; z-index: 5; }
+        #hudBottomLeft { position: fixed; bottom: 20px; left: 20px; color: #fff; background: rgba(0,0,0,0.6); padding: 12px 18px; border-radius: 8px; width: 230px; pointer-events: none; z-index: 5; }
+        #hpBarBg { width: 100%; height: 14px; background: #333; border-radius: 7px; overflow: hidden; margin-top: 6px; }
+        #hpBarFill { width: 100%; height: 100%; background: #22c55e; transition: width 0.15s ease; }
+        #ammoHud { display: none; position: fixed; bottom: 20px; right: 20px; color: #fff; background: rgba(0,0,0,0.65); padding: 12px 20px; border-radius: 8px; text-align: right; pointer-events: none; z-index: 5; }
+        #weaponLabel { font-size: 13px; color: #fbbf24; font-weight: bold; letter-spacing: 1px; }
+        #ammoText { font-size: 26px; font-weight: bold; margin-top: 2px; }
+        #reloadHint { font-size: 13px; color: #f87171; font-weight: bold; margin-top: 4px; }
+        #prompt { display: none; position: fixed; bottom: 110px; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,0.78); color: #fff; padding: 10px 22px; border-radius: 20px; font-size: 17px; border: 1px solid rgba(255,255,255,0.25); pointer-events: none; z-index: 6; }
+        .menu { display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); background: rgba(18,22,30,0.96); color: #fff; padding: 26px 32px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.2); box-shadow: 0 12px 40px rgba(0,0,0,0.75); min-width: 330px; z-index: 10; }
+        .menu h2 { margin-top: 0; margin-bottom: 14px; font-size: 22px; }
+        .menu button { display: block; width: 100%; padding: 11px 14px; margin: 8px 0; background: #2b3445; color: #fff; border: 1px solid rgba(255,255,255,0.15); border-radius: 6px; font-size: 15px; cursor: pointer; text-align: left; }
+        .menu button:hover:not(:disabled) { background: #3d4a63; }
+        .menu button.active { background: #2563eb; border-color: #60a5fa; font-weight: bold; }
+        .menu button:disabled { opacity: 0.45; cursor: not-allowed; }
+        .menu .close-btn { margin-top: 16px; background: #991b1b; text-align: center; }
+        .menu .close-btn:hover { background: #b91c1c; }
     </style>
 </head>
 <body>
@@ -203,14 +39,14 @@
 
     <div id="hudTopLeft">
         <div>Rum: <b id="roomName">Soveværelse</b></div>
-        <div style="margin-top:4px;">Klasse: <b id="classNameHud" style="color:#93c5fd;">Assassin</b></div>
+        <div style="margin-top:4px;">Klasse: <b id="classLabel" style="color:#60a5fa;">Assassin</b></div>
         <div style="margin-top:4px;">Kills: <b id="killCount" style="color:#f87171;">0</b> / 20</div>
     </div>
 
     <div id="hudBottomLeft">
         <div>LIV: <b id="hpText">100</b> / <b id="maxHpText">100</b></div>
         <div id="hpBarBg"><div id="hpBarFill"></div></div>
-        <div id="classStatus">Q: Dash klar</div>
+        <div id="classPerk" style="font-size:12px; color:#cbd5e1; margin-top:6px;">Q: Dash</div>
     </div>
 
     <div id="ammoHud">
@@ -223,26 +59,17 @@
 
     <div id="startMenu" class="menu" style="display:block;">
         <h2>Vælg karakter</h2>
-        <button id="clsAssassin" class="active" onclick="selectPlayerClass('assassin')">
-            Assassin
-            <span class="class-desc">Dash på Q · starter med kniv</span>
-        </button>
-        <button id="clsTanky" onclick="selectPlayerClass('tanky')">
-            Tanky
-            <span class="class-desc">Dobbelt liv (200 HP) · meget langsom · skader lidt</span>
-        </button>
-        <button id="clsMedic" onclick="selectPlayerClass('medic')">
-            Medic
-            <span class="class-desc">Healer 5 HP hvert 5. sekund</span>
-        </button>
+        <button id="clsAssassin" class="active" onclick="selectPlayerClass('assassin')">Assassin — Dash på [Q], starter med kniv</button>
+        <button id="clsTanky" onclick="selectPlayerClass('tanky')">Tanky — 200 liv, langsom og lav skade</button>
+        <button id="clsMedic" onclick="selectPlayerClass('medic')">Medic — Healer +5 HP hver 5. sekund</button>
         <button onclick="startGame()" style="margin-top:16px; background:#16a34a; font-weight:bold; text-align:center;">Click</button>
     </div>
 
     <div id="wardrobeMenu" class="menu">
         <h2>Character Customization</h2>
         <div style="display:flex; gap:8px;">
-            <button id="btnMand" class="active" style="text-align:center;" onclick="setCharacter('mand')">Mand</button>
-            <button id="btnKvinde" style="text-align:center;" onclick="setCharacter('kvinde')">Kvinde</button>
+            <button id="btnMand" class="active" onclick="setCharacter('mand')" style="text-align:center;">Mand</button>
+            <button id="btnKvinde" onclick="setCharacter('kvinde')" style="text-align:center;">Kvinde</button>
         </div>
         <hr style="border-color:rgba(255,255,255,0.15); margin:14px 0;">
         <button id="btnVest" disabled onclick="toggleEquip('vest')">Skudsikker vest (Ikke fundet i huset)</button>
@@ -254,7 +81,7 @@
     <div id="gunCabinetMenu" class="menu">
         <h2>Våbenskab</h2>
         <button id="wepNone" onclick="setWeapon('none')">Ingen våben (Næver)</button>
-        <button id="wepKnife" class="active" onclick="setWeapon('knife')">Kniv</button>
+        <button id="wepKnife" onclick="setWeapon('knife')">Taktisk kniv</button>
         <button id="wepPistol" onclick="setWeapon('pistol')">9mm Pistol</button>
         <button id="wepShotgun" onclick="setWeapon('shotgun')">Haglgevær</button>
         <button id="wepRifle" onclick="setWeapon('rifle')">M4 Karabin</button>
@@ -274,9 +101,9 @@
         <button onclick="startNextLevel()" style="background:#16a34a; font-weight:bold; text-align:center;">Næste bane: Skyskraber-kontor</button>
     </div>
 
-    <script src="room.js?v=29"></script>
-    <script src="player.js?v=29"></script>
-    <script src="enemies.js?v=29"></script>
-    <script src="game.js?v=29"></script>
+    <script src="room.js?v=30"></script>
+    <script src="player.js?v=30"></script>
+    <script src="enemies.js?v=30"></script>
+    <script src="game.js?v=30"></script>
 </body>
 </html>
