@@ -1,8 +1,9 @@
+```javascript
 const bullets = [];
 const sparks = [];
 const explosions = [];
 const enemies = [];
-let spawnTimer = 2.5;
+let spawnTimer = 1.6;
 let kills = 0;
 let bossSpawned = false;
 let bossDefeated = false;
@@ -12,7 +13,7 @@ function resetCombatForLevel() {
     sparks.length = 0;
     explosions.length = 0;
     enemies.length = 0;
-    spawnTimer = 2.0;
+    spawnTimer = 1.4;
     kills = 0;
     bossSpawned = false;
     bossDefeated = false;
@@ -33,9 +34,7 @@ function triggerExplosion(x, z, onPlayerHit, onKill, lvl = 1) {
         const ang = (i / 16) * Math.PI * 2;
         addSpark(x + Math.cos(ang) * 1.5, 0.8 + Math.random() * 1.4, z + Math.sin(ang) * 1.5, [1.0, 0.45, 0.05]);
     }
-    if (Math.hypot(x - px, z - pz) <= 5.2) {
-        onPlayerHit(dmg);
-    }
+    if (Math.hypot(x - px, z - pz) <= 5.2) onPlayerHit(dmg);
     for (let j = enemies.length - 1; j >= 0; j--) {
         const other = enemies[j];
         if (Math.hypot(x - other.x, z - other.z) <= 5.2) {
@@ -53,36 +52,28 @@ function spawnTerrorist(lvl = 1) {
     let sx = 0, sz = 110, climbTimer = 0;
     if (lvl === 1) {
         sx = (Math.random() - 0.5) * 160;
-        sz = 95 + Math.random() * 45;
+        sz = 92 + Math.random() * 42;
     } else {
-        // Bane 2: Kommer ind ad elevatordøren (0) eller kravler ind ad vinduerne (1 eller 2)
         const entry = Math.floor(Math.random() * 3);
         const winSpots = [-16.5, -5.5, 5.5, 16.5];
         const spot = winSpots[Math.floor(Math.random() * winSpots.length)];
-        if (entry === 0) {
-            sx = (Math.random() - 0.5) * 2.4;
-            sz = -25.0; // Uden for elevatordøren
-        } else if (entry === 1) {
-            sx = 23.2; sz = spot; // Højre panoramavindue
-            climbTimer = 1.6;
-        } else {
-            sx = spot; sz = 23.2; // Front panoramavindue
-            climbTimer = 1.6;
-        }
+        if (entry === 0) { sx = (Math.random() - 0.5) * 2.4; sz = -25.0; }
+        else if (entry === 1) { sx = 23.2; sz = spot; climbTimer = 1.6; }
+        else { sx = spot; sz = 23.2; climbTimer = 1.6; }
     }
 
-    const isBomber = Math.random() < 0.35;
+    const isBomber = Math.random() < 0.38;
     const hpMult = (lvl === 2) ? 2 : 1;
     enemies.push({
         type: isBomber ? 'bomber' : 'gunner',
         x: sx, z: sz,
-        hp: (isBomber ? 70 : 100) * hpMult,
-        maxHp: (isBomber ? 70 : 100) * hpMult,
+        hp: (isBomber ? 105 : 145) * hpMult,
+        maxHp: (isBomber ? 105 : 145) * hpMult,
         dmgMult: hpMult,
         climbTimer: climbTimer,
         yaw: Math.PI,
         walk: Math.random() * 6,
-        shootCooldown: 1.5 + Math.random() * 1.5,
+        shootCooldown: 0.9 + Math.random() * 0.9,
         meleeCooldown: 0,
         punchAnim: 0
     });
@@ -95,12 +86,12 @@ function spawnMiniboss(lvl = 1) {
     enemies.push({
         type: 'boss',
         x: 0, z: (lvl === 2) ? -20.5 : 98,
-        hp: 1200 * hpMult, maxHp: 1200 * hpMult,
+        hp: 1400 * hpMult, maxHp: 1400 * hpMult,
         dmgMult: hpMult,
         climbTimer: 0,
         yaw: Math.PI,
         walk: 0,
-        shootCooldown: 1.2,
+        shootCooldown: 0.9,
         meleeCooldown: 0,
         punchAnim: 0
     });
@@ -108,7 +99,7 @@ function spawnMiniboss(lvl = 1) {
 
 function isPointBlocked(x, y, z, colliders, doors, lvl = 1) {
     if (y <= 0) return true;
-    if (lvl === 1 && y >= 6.15 && x >= -22 && x <= 24 && z >= -20 && z <= 68) return true;
+    if (lvl === 1 && y >= 6.0 && x >= -22 && x <= 24 && z >= -20 && z <= 68) return true;
     if (lvl === 2 && y >= 5.15) return true;
     for (const b of colliders) {
         if (x >= b.minX && x <= b.maxX && z >= b.minZ && z <= b.maxZ && y >= b.minY && y <= b.maxY) return true;
@@ -209,22 +200,21 @@ function drawEnemyModel(v, c, e) {
     box(-barW, 1.92, -0.02, barW, 1.98, 0.02, 0.2, 0.0, 0.0);
     box(-barW, 1.92, -0.03, -barW + (barW * 2) * hpRatio, 1.98, 0.03, isBoss ? 0.95 : 0.9, isBoss ? 0.55 : 0.15, 0.15);
 }
+
 function updateCombat(v, c, px, py, pz, colliders, doors, canMoveTo, onPlayerHit, onKill, onBossDefeated, currentLevel, dt) {
-    if (kills >= 30 && !bossSpawned) {
-        spawnMiniboss(currentLevel);
-    }
+    if (kills >= 20 && !bossSpawned) spawnMiniboss(currentLevel);
 
     if (!bossSpawned) {
         spawnTimer -= dt;
-        if (spawnTimer <= 0 && enemies.length < 8) {
+        if (spawnTimer <= 0 && enemies.length < 12) {
             spawnTerrorist(currentLevel);
-            spawnTimer = 5.2;
+            spawnTimer = 2.6;
         }
     }
 
     for (let i = bullets.length - 1; i >= 0; i--) {
         const b = bullets[i];
-        const speed = b.fromPlayer ? 105.0 : 48.0;
+        const speed = b.fromPlayer ? 105.0 : 54.0;
         const stepDist = (speed * dt) / 4;
         let hitSomething = false;
 
@@ -252,131 +242,113 @@ function updateCombat(v, c, px, py, pz, colliders, doors, canMoveTo, onPlayerHit
                             const deadEnemy = enemies.splice(j, 1)[0];
                             kills++;
                             onKill(kills);
-                            if (deadEnemy.type === 'bomber') {
-                                triggerExplosion(deadEnemy.x, deadEnemy.z, onPlayerHit, onKill, currentLevel);
-                            } else if (deadEnemy.type === 'boss') {
-                                bossDefeated = true;
-                                triggerExplosion(deadEnemy.x, deadEnemy.z, () => {}, () => {}, currentLevel);
-                                if (onBossDefeated) onBossDefeated();
-                            }
-                        }
-                        break;
-                    }
-                }
-            } else if (Math.hypot(b.x - px, b.z - pz) < 0.6 && b.y >= 0.2 && b.y <= 1.8) {
-                onPlayerHit(b.damage);
-                hitSomething = true;
-            }
-            if (hitSomething) break;
-        }
-
-        b.life -= dt;
-        if (hitSomething || b.life <= 0) { bullets.splice(i, 1); continue; }
-
-        const col = b.fromPlayer ? [1.0, 0.88, 0.25] : [1.0, 0.25, 0.20];
-        pushRotatedBox(v, c, b.x, b.z, 0, -0.04, b.y - 0.04, -0.04, 0.04, b.y + 0.04, 0.04, ...col);
-    }
-
-    for (let i = sparks.length - 1; i >= 0; i--) {
-        const sp = sparks[i];
-        sp.life -= dt;
-        if (sp.life <= 0) { sparks.splice(i, 1); continue; }
-        pushRotatedBox(v, c, sp.x, sp.z, sp.life * 20, -0.09, sp.y - 0.09, -0.09, 0.09, sp.y + 0.09, 0.09, ...sp.col);
-    }
-
-    for (let i = explosions.length - 1; i >= 0; i--) {
-        const ex = explosions[i];
-        ex.life -= dt;
-        if (ex.life <= 0) { explosions.splice(i, 1); continue; }
-        const progress = 1.0 - (ex.life / ex.maxLife);
-        const rad = 0.6 + progress * 3.8;
-        pushRotatedBox(v, c, ex.x, ex.z, progress * 4, -rad, 0.05, -rad, rad, rad * 1.4, rad, 1.0, 0.45 * (1 - progress), 0.05);
-    }
-
-    for (let j = enemies.length - 1; j >= 0; j--) {
-        const e = enemies[j];
-        let targetX = px, targetZ = pz;
-        if (currentLevel === 1 && e.z > 68.5 && Math.abs(e.x) > 2.5) {
-            targetX = 0; targetZ = 67.0;
-        } else if (currentLevel === 2 && e.z < -22.2) {
-            targetX = 0; targetZ = -19.0; // Gå gennem elevatordøren
-        }
-
-        const dx = targetX - e.x, dz = targetZ - e.z;
-        const distToTarget = Math.hypot(dx, dz);
-        const distToPlayer = Math.hypot(px - e.x, pz - e.z);
-
-        e.yaw = Math.atan2(dx, -dz);
-        if (e.punchAnim > 0) e.punchAnim -= dt;
-        if (e.meleeCooldown > 0) e.meleeCooldown -= dt;
-
-        for (const d of doors) {
-            const ddx = (d.axis === 'z') ? (e.x - d.center) : (e.x - d.pos);
-            const ddz = (d.axis === 'z') ? (e.z - d.pos) : (e.z - d.center);
-            if (Math.hypot(ddx, ddz) < 3.6) d.open = true;
-        }
-
-        // Hvis terroristen kravler ind gennem skyskraber-vinduet
-        if (e.climbTimer > 0) {
-            e.climbTimer -= dt;
-            e.walk += dt * 10;
-            if (e.x > 20.5) e.x -= 1.8 * dt;
-            if (e.z > 20.5) e.z -= 1.8 * dt;
-            drawEnemyModel(v, c, e);
-            continue;
-        }
-
-        if (e.type === 'bomber') {
-            e.walk += dt * 14;
-            const stepX = (dx / distToTarget) * 7.2 * dt;
-            const stepZ = (dz / distToTarget) * 7.2 * dt;
-            if (canMoveTo(e.x + stepX, e.z)) e.x += stepX;
-            if (canMoveTo(e.x, e.z + stepZ)) e.z += stepZ;
-
-            if (distToPlayer < 2.2) {
-                enemies.splice(j, 1);
-                triggerExplosion(e.x, e.z, onPlayerHit, onKill, currentLevel);
-                continue;
-            }
-        } else if (e.type === 'boss') {
-            if (distToPlayer > 3.2) {
-                e.walk += dt * 6;
-                const stepX = (dx / distToTarget) * 4.8 * dt;
-                const stepZ = (dz / distToTarget) * 4.8 * dt;
-                if (canMoveTo(e.x + stepX, e.z)) e.x += stepX;
-                if (canMoveTo(e.x, e.z + stepZ)) e.z += stepZ;
-            }
-
-            if (distToPlayer <= 3.8 && e.meleeCooldown <= 0) {
-                e.meleeCooldown = 1.4;
-                e.punchAnim = 0.35;
-                onPlayerHit(35 * e.dmgMult);
-            }
-
-            e.shootCooldown -= dt;
-            if (distToPlayer > 3.8 && distToPlayer < 55.0 && e.shootCooldown <= 0 && hasLineOfSight(e.x, e.z, px, pz, colliders, doors, currentLevel)) {
-                e.shootCooldown = 0.85;
-                const sdx = (px - e.x) / distToPlayer;
-                const sdz = (pz - e.z) / distToPlayer;
-                spawnBullet(e.x, 2.1, e.z, sdx, 0, sdz, 18 * e.dmgMult, false);
-            }
-        } else {
-            if (distToPlayer > 6.0) {
-                e.walk += dt * 8;
-                const stepX = (dx / distToTarget) * 4.2 * dt;
-                const stepZ = (dz / distToTarget) * 4.2 * dt;
-                if (canMoveTo(e.x + stepX, e.z)) e.x += stepX;
-                if (canMoveTo(e.x, e.z + stepZ)) e.z += stepZ;
-            }
-            e.shootCooldown -= dt;
-            if (distToPlayer < 45.0 && e.shootCooldown <= 0 && hasLineOfSight(e.x, e.z, px, pz, colliders, doors, currentLevel)) {
-                e.shootCooldown = 1.8 + Math.random() * 1.2;
-                const sdx = (px - e.x) / distToPlayer;
-                const sdz = (pz - e.z) / distToPlayer;
-                spawnBullet(e.x, 1.35, e.z, sdx, 0, sdz, 10 * e.dmgMult, false);
-            }
-        }
-
-        drawEnemyModel(v, c, e);
-    }
+                            if (deadEnemy.type === 'bomber') {triggerExplosion(deadEnemy.x, deadEnemy.z, onPlayerHit, onKill, currentLevel);
+} else if (deadEnemy.type === 'boss') {
+bossDefeated = true;
+triggerExplosion(deadEnemy.x, deadEnemy.z, () => {}, () => {}, currentLevel);
+if (onBossDefeated) onBossDefeated();
+}
+}
+break;
+}
+}
+} else if (Math.hypot(b.x - px, b.z - pz) < 0.6 && b.y >= 0.2 && b.y <= 1.8) {
+onPlayerHit(b.damage);
+hitSomething = true;
+}
+if (hitSomething) break;
+}
+b.life -= dt;
+if (hitSomething || b.life <= 0) { bullets.splice(i, 1); continue; }
+const col = b.fromPlayer ? [1.0, 0.88, 0.25] : [1.0, 0.25, 0.20];
+pushRotatedBox(v, c, b.x, b.z, 0, -0.04, b.y - 0.04, -0.04, 0.04, b.y + 0.04, 0.04, ...col);
+}
+for (let i = sparks.length - 1; i >= 0; i--) {
+const sp = sparks[i];
+sp.life -= dt;
+if (sp.life <= 0) { sparks.splice(i, 1); continue; }
+pushRotatedBox(v, c, sp.x, sp.z, sp.life * 20, -0.09, sp.y - 0.09, -0.09, 0.09, sp.y + 0.09, 0.09, ...sp.col);
+}
+for (let i = explosions.length - 1; i >= 0; i--) {
+const ex = explosions[i];
+ex.life -= dt;
+if (ex.life <= 0) { explosions.splice(i, 1); continue; }
+const progress = 1.0 - (ex.life / ex.maxLife);
+const rad = 0.6 + progress * 3.8;
+pushRotatedBox(v, c, ex.x, ex.z, progress * 4, -rad, 0.05, -rad, rad, rad * 1.4, rad, 1.0, 0.45 * (1 - progress), 0.05);
+}
+for (let j = enemies.length - 1; j >= 0; j--) {
+const e = enemies[j];
+let targetX = px, targetZ = pz;
+if (currentLevel === 1 && e.z > 68.5 && Math.abs(e.x) > 2.5) { targetX = 0; targetZ = 67.0; }
+else if (currentLevel === 2 && e.z < -22.2) { targetX = 0; targetZ = -19.0; }
+const dx = targetX - e.x, dz = targetZ - e.z;
+const distToTarget = Math.hypot(dx, dz);
+const distToPlayer = Math.hypot(px - e.x, pz - e.z);
+e.yaw = Math.atan2(dx, -dz);
+if (e.punchAnim > 0) e.punchAnim -= dt;
+if (e.meleeCooldown > 0) e.meleeCooldown -= dt;
+for (const d of doors) {
+if (d.name === 'Køleskab') continue;
+const ddx = (d.axis === 'z') ? (e.x - d.center) : (e.x - d.pos);
+const ddz = (d.axis === 'z') ? (e.z - d.pos) : (e.z - d.center);
+if (Math.hypot(ddx, ddz) < 3.6) d.open = true;
+}
+if (e.climbTimer > 0) {
+e.climbTimer -= dt;
+e.walk += dt * 10;
+if (e.x > 20.5) e.x -= 1.8 * dt;
+if (e.z > 20.5) e.z -= 1.8 * dt;
+drawEnemyModel(v, c, e);
+continue;
+}
+if (e.type === 'bomber') {
+e.walk += dt * 16;
+const stepX = (dx / distToTarget) * 8.4 * dt;
+const stepZ = (dz / distToTarget) * 8.4 * dt;
+if (canMoveTo(e.x + stepX, e.z)) e.x += stepX;
+if (canMoveTo(e.x, e.z + stepZ)) e.z += stepZ;
+if (distToPlayer < 2.2) {
+enemies.splice(j, 1);
+triggerExplosion(e.x, e.z, onPlayerHit, onKill, currentLevel);
+continue;
+}
+} else if (e.type === 'boss') {
+if (distToPlayer > 3.2) {
+e.walk += dt * 7;
+const stepX = (dx / distToTarget) * 5.4 * dt;
+const stepZ = (dz / distToTarget) * 5.4 * dt;
+if (canMoveTo(e.x + stepX, e.z)) e.x += stepX;
+if (canMoveTo(e.x, e.z + stepZ)) e.z += stepZ;
+}
+if (distToPlayer <= 3.8 && e.meleeCooldown <= 0) {
+e.meleeCooldown = 1.2;
+e.punchAnim = 0.35;
+onPlayerHit(40 * e.dmgMult);
+}
+e.shootCooldown -= dt;
+if (distToPlayer > 3.8 && distToPlayer < 55.0 && e.shootCooldown <= 0 && hasLineOfSight(e.x, e.z, px, pz, colliders, doors, currentLevel)) {
+e.shootCooldown = 0.65;
+const sdx = (px - e.x) / distToPlayer;
+const sdz = (pz - e.z) / distToPlayer;
+spawnBullet(e.x, 2.1, e.z, sdx, 0, sdz, 22 * e.dmgMult, false);
+}
+} else {
+if (distToPlayer > 6.0) {
+e.walk += dt * 10;
+const stepX = (dx / distToTarget) * 5.1 * dt;
+const stepZ = (dz / distToTarget) * 5.1 * dt;
+if (canMoveTo(e.x + stepX, e.z)) e.x += stepX;
+if (canMoveTo(e.x, e.z + stepZ)) e.z += stepZ;
+}
+e.shootCooldown -= dt;
+if (distToPlayer < 48.0 && e.shootCooldown <= 0 && hasLineOfSight(e.x, e.z, px, pz, colliders, doors, currentLevel)) {
+e.shootCooldown = 1.15 + Math.random() * 0.7;
+const sdx = (px - e.x) / distToPlayer;
+const sdz = (pz - e.z) / distToPlayer;
+spawnBullet(e.x, 1.35, e.z, sdx, 0, sdz, 15 * e.dmgMult, false);
+}
+}
+drawEnemyModel(v, c, e);
+}
 }
